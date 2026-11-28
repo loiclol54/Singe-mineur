@@ -24,10 +24,12 @@ const CONFIG = {
   CAM_SMOOTH: 6,           // douceur de la caméra
   CAM_LOOKAHEAD: 80,       // avance de la caméra dans le sens du déplacement
 
-  PARALLAX_FOND: 0.08,     // le fond lointain bouge de 8 % du mouvement de la caméra
-  PARALLAX_MILIEU_1: 0.2,  // couche de fond lointaine (fond_milieu_1) : 20 % du mouvement de la caméra
-  PARALLAX_MILIEU_2: 0.45, // couche de fond plus proche (fond_milieu_2) : 45 %
-  OPACITE_MILIEU: 1,       // opacité des deux couches (0 = cachées)
+  PARALLAX_FOND: 0.08,     // le mur de fond bouge de 8 % du mouvement de la caméra
+  PARALLAX_MILIEU_1: 0.2,  // boisage lointain : 20 % du mouvement de la caméra
+  PARALLAX_MILIEU_2: 0.45, // boisage plus proche : 45 %
+  OPACITE_MILIEU: 1,       // multiplicateur d'opacité des deux boisages (0 = cachés)
+  OPACITE_BOISAGE_1: 0.7,  // opacité du boisage lointain
+  OPACITE_BOISAGE_2: 0.85, // opacité du boisage plus proche
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)

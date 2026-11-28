@@ -1,4 +1,4 @@
-// Décor : fond lointain, couches intermédiaires, roche, bords de roche peints et objets.
+// Décor : mur de fond, boisage de mine (2 couches), roche, bords de roche peints et objets.
 // Les images sont dans assets/decor/. Si une image manque, une couleur de remplacement est utilisée :
 // le jeu reste toujours jouable.
 
@@ -13,7 +13,7 @@ const Decor = (() => {
   function charger(nom, cle) {
     const img = new Image();
     images[nom] = null;
-    img.onload = () => { images[nom] = cle ? retirerVert(img) : img; motifRoche = null; motifs = {}; };
+    img.onload = () => { images[nom] = cle ? retirerVert(img) : img; motifRoche = null; motifs = {}; tuiles = {}; };
     img.onerror = () => { images[nom] = null; };
     img.src = DOSSIER + nom;
   }
@@ -39,11 +39,10 @@ const Decor = (() => {
     } catch (e) { return img; }                       // si le navigateur refuse : image telle quelle
   }
 
-  charger('fond_mine.png', false);
+  charger('fond_mur.png', false);
+  charger('bois_planches.png', false);
   charger('roche.png', false);
   charger('bord_roche.png', false);
-  charger('fond_milieu_1.png', false);
-  charger('fond_milieu_2.png', false);
   charger('lanterne.png', false);
   charger('poutre.png', false);
   charger('rails.png', false);
@@ -160,53 +159,136 @@ const Decor = (() => {
     ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
   }
 
-  // --- Fond lointain : bouge à PARALLAX_FOND de la caméra. Position et taille en coordonnées du monde.
-  function placeFond(cam, room, img) {
-    const p = CONFIG.PARALLAX_FOND;
-    const echelle = Math.max((CONFIG.W + p * (room.width - CONFIG.W)) / img.width,
-                             (CONFIG.H + p * (room.height - CONFIG.H)) / img.height);
-    return { x: cam.x - cam.x * p, y: cam.y - cam.y * p, w: img.width * echelle, h: img.height * echelle };
+  // --- Mur de fond et boisage de mine : couches de profondeur en motifs répétés dans les deux sens ---
+  // Tout est continu : un mur de roche froid, puis deux couches de boisage (poteaux, poutres, jambes de force)
+  // fabriquées par code à partir d'une texture de bois. Chaque poteau traverse toute la hauteur de la tuile
+  // et chaque poutre toute sa largeur : rien ne peut flotter, et les raccords sont parfaits.
+  let motifs = {};     // motifs (CanvasPattern) en cache
+  let tuiles = {};     // tuiles de boisage fabriquées (canvas), reconstruites quand la texture de bois arrive
+
+  // Générateur pseudo-aléatoire à graine fixe : le même décor à chaque chargement.
+  function aleatoire(graine) {
+    let a = graine >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
   }
 
-  // --- Couches de fond intermédiaires : motifs répétés dans les deux sens, avec leur propre parallaxe.
-  // echelle : taille du carreau de 768 px à l'écran (plus petit = plus loin).
-  const COUCHES = [
-    { image: 'fond_milieu_1.png', parallaxe: () => CONFIG.PARALLAX_MILIEU_1, echelle: 0.6 },
-    { image: 'fond_milieu_2.png', parallaxe: () => CONFIG.PARALLAX_MILIEU_2, echelle: 0.75 }
+  // L × H : taille d'une cellule ; la tuile contient 2 × 2 cellules. teinte / force : couleur posée par-dessus le bois.
+  // bois : échelle de départ de la texture de bois (ajustée pour que le grain se raccorde d'une tuile à l'autre).
+  const BOISAGES = [
+    { nom: 'boisage_1', L: 420, H: 340, poteau: 34, poutre: 28, teinte: '#2b3446', force: 0.8, bois: 0.4, graine: 11,
+      parallaxe: () => CONFIG.PARALLAX_MILIEU_1, opacite: () => CONFIG.OPACITE_BOISAGE_1 },     // lointain, bleu-gris
+    { nom: 'boisage_2', L: 640, H: 520, poteau: 56, poutre: 46, teinte: '#3a2c26', force: 0.6, bois: 0.5, graine: 23,
+      parallaxe: () => CONFIG.PARALLAX_MILIEU_2, opacite: () => CONFIG.OPACITE_BOISAGE_2 }      // plus proche, brun sombre
   ];
-  let motifs = {};
 
-  // À appeler dans le repère du monde, à l'intérieur de la grotte. Sans l'image : la couche n'est pas dessinée.
-  function dessinerCouches(ctx, cam) {
+  function fabriquerTuile(c) {
+    const W = 2 * c.L, H = 2 * c.H;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const bois = images['bois_planches.png'];
+    const alea = aleatoire(c.graine);
+    // le grain se raccorde d'une tuile à l'autre : un nombre ENTIER de motifs sur la hauteur (poteaux) et la largeur (poutres)
+    const taille = bois ? bois.height : 512;
+    const echV = H / Math.max(1, Math.round(H / (taille * c.bois))) / taille;
+    const echH = W / Math.max(1, Math.round(W / (taille * c.bois))) / taille;
+    const motifBois = (rotation, echelle) => {
+      if (!bois) return '#5a4030';                                   // sans la texture : bois en couleur unie
+      const m = g.createPattern(bois, 'repeat');
+      if (m.setTransform) m.setTransform(new DOMMatrix().rotate(rotation).scale(echelle));
+      return m;
+    };
+    const mV = motifBois(0, echV), mH = motifBois(90, echH), mG = motifBois(45, c.bois), mD = motifBois(-45, c.bois);
+    const rect = (x, y, w, h) => { const p = new Path2D(); p.rect(x, y, w, h); return p; };
+    const forme = (chemin, motif) => {                                 // bois + contour sombre
+      g.fillStyle = motif; g.fill(chemin);
+      g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(18, 10, 6, 0.9)'; g.stroke(chemin);
+    };
+    const yPoutre = j => j * c.H + 0.3 * c.H;                          // milieu de la poutre de la rangée j
+    const xPoteau = i => i * c.L + c.L / 2;                            // milieu du poteau de la colonne i
+    const k = Math.min(0.28 * c.L, 0.35 * c.H);                        // taille d'une jambe de force
+
+    // 1) jambes de force (dessinées en premier : leurs extrémités sont cachées sous le poteau et la poutre)
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) for (const cote of [-1, 1]) {
+      if (alea() > 0.7) continue;                                      // tirage à graine fixe : certaines manquent, pour varier
+      const bas = yPoutre(j) + c.poutre / 2;                           // dessous de la poutre
+      const sx = xPoteau(i) + cote * (c.poteau / 2 - 2), sy = bas + k; // départ : contre le poteau, sous la poutre
+      const ex = sx + cote * (k + 2), ey = bas - 2;                    // arrivée : dans la poutre (45°)
+      const l = Math.hypot(ex - sx, ey - sy), nx = (ey - sy) / l * c.poutre * 0.4, ny = -(ex - sx) / l * c.poutre * 0.4;
+      const p = new Path2D();
+      p.moveTo(sx + nx, sy + ny); p.lineTo(sx - nx, sy - ny); p.lineTo(ex - nx, ey - ny); p.lineTo(ex + nx, ey + ny); p.closePath();
+      forme(p, cote < 0 ? mG : mD);
+    }
+    // 2) poutres horizontales : traversent TOUTE la largeur de la tuile (les contours latéraux sortent de la tuile)
+    for (let j = 0; j < 2; j++) {
+      const y = yPoutre(j) - c.poutre / 2;
+      forme(rect(-10, y, W + 20, c.poutre), mH);
+      g.fillStyle = 'rgba(255, 225, 180, 0.22)'; g.fillRect(0, y + 3, W, 2);      // liseré clair sur le dessus
+    }
+    // 3) poteaux verticaux : traversent TOUTE la hauteur de la tuile
+    for (let i = 0; i < 2; i++) {
+      const x = xPoteau(i) - c.poteau / 2;
+      forme(rect(x, -10, c.poteau, H + 20), mV);
+      g.fillStyle = 'rgba(255, 225, 180, 0.22)'; g.fillRect(x + 3, 0, 2, H);       // liseré clair sur le côté gauche
+    }
+    // 4) bandes de fer sur les poteaux (sous la poutre et les jambes de force)
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const n = 1 + (alea() > 0.5 ? 1 : 0);
+      for (let b = 0; b < n; b++) {
+        const y = j * c.H + (0.75 + 0.2 * (n === 1 ? alea() : b * 0.5 + alea() * 0.1)) * c.H - 12;
+        forme(rect(xPoteau(i) - c.poteau / 2 - 3, y, c.poteau + 6, 12), '#2a2a30');
+        g.fillStyle = 'rgba(255, 255, 255, 0.15)'; g.fillRect(xPoteau(i) - c.poteau / 2 - 1, y + 2, c.poteau + 2, 1);
+      }
+    }
+    // 5) teinte par-dessus (uniquement là où il y a du bois)
+    g.save();
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = c.force; g.fillStyle = c.teinte; g.fillRect(0, 0, W, H);
+    g.restore();
+    return cv;
+  }
+
+  // À appeler dans le repère du monde, à l'intérieur de la grotte.
+  function dessinerBoisages(ctx, cam) {
     if (!CONFIG.OPACITE_MILIEU) return;
     const rx = Math.round(cam.x), ry = Math.round(cam.y);
-    for (const c of COUCHES) {
-      const img = images[c.image];
-      if (!img) continue;
+    for (const c of BOISAGES) {
+      const opacite = CONFIG.OPACITE_MILIEU * c.opacite();
+      if (!opacite) continue;
+      const tuile = tuiles[c.nom] || (tuiles[c.nom] = fabriquerTuile(c));
+      const motif = motifs[c.nom] || (motifs[c.nom] = ctx.createPattern(tuile, 'repeat'));
       const p = c.parallaxe();
-      const motif = motifs[c.image] || (motifs[c.image] = ctx.createPattern(img, 'repeat'));
       // le motif est posé pour que sa position à l'écran se décale de p × le mouvement de la caméra
-      motif.setTransform(new DOMMatrix().translate(rx * (1 - p), ry * (1 - p)).scale(c.echelle));
+      motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))));
       ctx.save();
-      ctx.globalAlpha = CONFIG.OPACITE_MILIEU;
+      ctx.globalAlpha = opacite;
       ctx.fillStyle = motif;
       ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
       ctx.restore();
     }
   }
 
+  // Mur de fond (motif répété, parallaxe PARALLAX_FOND), puis boisage 1, puis boisage 2.
+  // Sans la texture : dégradé sombre. Appelée par drawRoom (room.js), à l'intérieur du contour de la grotte.
   function dessinerFond(ctx, cam, room) {
-    const img = images['fond_mine.png'];
+    const img = images['fond_mur.png'];
+    const rx = Math.round(cam.x), ry = Math.round(cam.y);
     if (img) {
-      const f = placeFond(cam, room, img);
-      ctx.drawImage(img, f.x, f.y, f.w, f.h);
+      const p = CONFIG.PARALLAX_FOND;
+      const motif = motifs['fond_mur'] || (motifs['fond_mur'] = ctx.createPattern(img, 'repeat'));
+      motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))));
+      ctx.fillStyle = motif;
+      ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
     } else {
       const g = ctx.createLinearGradient(0, cam.y, 0, cam.y + CONFIG.H);
       g.addColorStop(0, '#15151d'); g.addColorStop(1, '#241b16');
       ctx.fillStyle = g;
       ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
     }
-    dessinerCouches(ctx, cam);   // fond lointain → couche 1 → couche 2
+    dessinerBoisages(ctx, cam);
   }
 
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.
@@ -247,5 +329,5 @@ const Decor = (() => {
     });
   }
 
-  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, placeFond };
+  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, tuileBoisage: nom => tuiles[nom] || null };
 })();
