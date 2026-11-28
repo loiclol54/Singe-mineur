@@ -39,6 +39,11 @@ function draw() {
 
 let last = performance.now(), acc = 0;
 function frame(now) {
+  if (Ecran.enPortrait()) {            // téléphone en portrait : jeu en pause, sans saut au retour
+    last = now; acc = 0;
+    requestAnimationFrame(frame);
+    return;
+  }
   acc += Math.min((now - last) / 1000, 0.1);
   last = now;
   while (acc >= CONFIG.DT) { step(); acc -= CONFIG.DT; }

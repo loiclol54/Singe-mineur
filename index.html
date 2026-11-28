@@ -2,16 +2,52 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Singe mineur</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; }
-  canvas { width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; background: #000; }
+  html, body {
+    margin: 0; background: #111; overflow: hidden;
+    overscroll-behavior: none;                       /* pas de rebond ni de « tirer pour actualiser » */
+    -webkit-user-select: none; user-select: none;    /* pas de sélection de texte */
+    -webkit-touch-callout: none;                     /* pas de menu au appui long */
+    -webkit-tap-highlight-color: transparent;
+  }
+  html { height: 100%; }
+  body {
+    height: 100vh; height: 100dvh;                   /* hauteur réellement visible sur téléphone */
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box;                          /* marges de sécurité (encoche) */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* image 16:9 toujours entièrement visible, centrée (bandes noires si l'écran est plus allongé) */
+  canvas {
+    width: 100%; height: auto; aspect-ratio: 16 / 9;
+    max-width: calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9);
+    max-width: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9);
+    background: #000; touch-action: none;
+  }
+  /* message en portrait (affiché par src/ecran.js) */
+  #ecran-portrait {
+    display: none; position: fixed; inset: 0; z-index: 10;
+    flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    background: #111; color: #f0e6d2; font: 20px/1.4 sans-serif; text-align: center; padding: 24px;
+  }
+  #ecran-portrait .icone { font-size: 64px; animation: tourne 2.4s ease-in-out infinite; }
+  @keyframes tourne { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  /* bouton plein écran (affiché par src/ecran.js sur appareil tactile) */
+  #btn-plein-ecran {
+    display: none; position: fixed; z-index: 5; font: 14px sans-serif; color: #f0e6d2;
+    top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    padding: 8px 12px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(240, 230, 210, 0.4); border-radius: 8px;
+  }
 </style>
 </head>
 <body>
 <canvas id="jeu" width="960" height="540"></canvas>
+<div id="ecran-portrait"><div class="icone">📱</div><div>Tourne ton téléphone<br>en mode paysage</div></div>
+<button id="btn-plein-ecran" type="button">Plein écran</button>
 <script src="src/config.js"></script>
+<script src="src/ecran.js"></script>
 <script src="src/input.js"></script>
 <script src="src/salle1.js"></script>
 <script src="src/decor.js"></script>
