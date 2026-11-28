@@ -9,6 +9,8 @@ const CONFIG = {
   FRICTION: 3000,          // freinage au sol
   AIR_CONTROL: 0.8,        // contrôle en l'air (1 = comme au sol)
 
+  STEP_UP: 14,             // petites marches du sol franchies sans sauter (px)
+
   GRAVITY: 2200,           // px/s²
   MAX_FALL: 900,           // vitesse de chute max
   JUMP_V: 760,             // force du saut

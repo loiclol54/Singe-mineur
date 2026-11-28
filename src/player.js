@@ -39,6 +39,9 @@ function updatePlayer(p, input, room) {
   p.x += p.vx * dt;
   for (const s of room.solids) {
     if (overlaps(p, s)) {
+      // petite marche au sol : on monte dessus au lieu d'être bloqué
+      const marche = p.y + p.h - s.y;
+      if (p.onGround && marche > 0 && marche <= CONFIG.STEP_UP) { p.y = s.y - p.h; continue; }
       if (p.vx > 0) p.x = s.x - p.w; else if (p.vx < 0) p.x = s.x + s.w;
       p.vx = 0;
     }

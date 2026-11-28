@@ -32,7 +32,9 @@ Mêlée à la pioche : coups rapprochés, ennemis simples, puis boss. Pas avant 
 - Clavier : flèches ou Q/D + espace
 
 ## Salles
-Chaque salle est dessinée à la main par Loïc (schéma avec sol, murs, plateformes, collisions). Claude les reporte dans le code sous forme de **rectangles** (x, y, largeur, hauteur) dans `src/room.js`. Pas de grille de tuiles.
+Chaque salle est dessinée à la main par Loïc : un trait noir qui est le **contour de la grotte** (rocher de l'autre côté du trait, singe dessiné à l'échelle). Là où le trait touche le bord de la photo, c'est une **sortie vers une autre salle**. Les petits traits ou points collés au contour sont des arrêts de crayon, ignorés.
+
+Claude convertit la photo avec `outils/dessin_vers_salle.py` (contour lissé + collisions par rectangles, dans un fichier généré `src/salleN.js`). Pas de grille de tuiles dessinée à la main. Les plateformes sont ajoutées à part dans `src/room.js`.
 
 ## Première version jouable (v1)
 Une salle plus grande que l'écran avec :
