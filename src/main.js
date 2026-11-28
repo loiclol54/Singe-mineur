@@ -1,0 +1,37 @@
+// Boucle de jeu à pas de temps fixe + dessin.
+const canvas = document.getElementById('jeu');
+const ctx = canvas.getContext('2d');
+const player = createPlayer(ROOM.spawn);
+const cam = createCamera();
+updateCamera(cam, player, ROOM, true);
+
+function step() {
+  Input.update();
+  updatePlayer(player, Input.state, ROOM);
+  if (player.y > ROOM.height + 200) { // sécurité : tombé hors de la salle
+    Object.assign(player, createPlayer(ROOM.spawn));
+  }
+  updateCamera(cam, player, ROOM, false);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, CONFIG.W, CONFIG.H);
+  ctx.save();
+  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  drawRoom(ctx, ROOM, cam);
+  drawPlayer(ctx, player);
+  ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
+  ctx.fillText(Input.state.gamepad ? 'Manette détectée' : 'Clavier (appuie sur un bouton de la manette pour l\'activer)', 12, 24);
+}
+
+let last = performance.now(), acc = 0;
+function frame(now) {
+  acc += Math.min((now - last) / 1000, 0.1);
+  last = now;
+  while (acc >= CONFIG.DT) { step(); acc -= CONFIG.DT; }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__game = { player, cam, ROOM, step }; // pour les tests

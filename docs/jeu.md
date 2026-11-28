@@ -31,6 +31,9 @@ Mêlée à la pioche : coups rapprochés, ennemis simples, puis boss. Pas avant 
 - Rond : dash (plus tard)
 - Clavier : flèches ou Q/D + espace
 
+## Salles
+Chaque salle est dessinée à la main par Loïc (schéma avec sol, murs, plateformes, collisions). Claude les reporte dans le code sous forme de **rectangles** (x, y, largeur, hauteur) dans `src/room.js`. Pas de grille de tuiles.
+
 ## Première version jouable (v1)
 Une salle plus grande que l'écran avec :
 - déplacement gauche/droite

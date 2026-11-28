@@ -1,0 +1,22 @@
+// Réglages du jeu : modifie ces valeurs pour changer la sensation.
+const CONFIG = {
+  W: 960, H: 540,          // taille de l'image (pixels logiques)
+  DT: 1 / 60,              // pas de temps fixe
+
+  PLAYER_W: 36, PLAYER_H: 54,
+  SPEED: 300,              // vitesse max horizontale (px/s)
+  ACCEL: 2400,             // accélération au sol
+  FRICTION: 3000,          // freinage au sol
+  AIR_CONTROL: 0.8,        // contrôle en l'air (1 = comme au sol)
+
+  GRAVITY: 2200,           // px/s²
+  MAX_FALL: 900,           // vitesse de chute max
+  JUMP_V: 760,             // force du saut
+  JUMP_CUT: 0.45,          // si on relâche tôt, la montée est réduite
+  COYOTE: 0.1,             // temps (s) pour sauter juste après avoir quitté un bord
+  BUFFER: 0.12,            // temps (s) où un appui trop tôt est retenu
+
+  DEADZONE: 0.25,          // zone morte du stick
+  CAM_SMOOTH: 6,           // douceur de la caméra
+  CAM_LOOKAHEAD: 80        // avance de la caméra dans le sens du déplacement
+};
