@@ -22,5 +22,11 @@ const CONFIG = {
 
   DEADZONE: 0.25,          // zone morte du stick
   CAM_SMOOTH: 6,           // douceur de la caméra
-  CAM_LOOKAHEAD: 80        // avance de la caméra dans le sens du déplacement
+  CAM_LOOKAHEAD: 80,       // avance de la caméra dans le sens du déplacement
+
+  PARALLAX_FOND: 0.08,     // le fond lointain bouge de 8 % du mouvement de la caméra
+  PARALLAX_AVANT: 1.15,    // le premier plan bouge 15 % plus vite que la caméra
+  OBSCURITE: 0.85,         // 0 = tout est éclairé, 1 = noir complet
+  LUMIERE_SINGE: 260,      // rayon de lumière autour du singe (px)
+  LUMIERE_LANTERNE: 200    // rayon de lumière autour d'une lanterne (px)
 };

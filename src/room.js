@@ -15,19 +15,23 @@ const ROOM = (() => {
 })();
 
 function drawRoom(ctx, room, cam) {
-  // rocher
-  ctx.fillStyle = '#6b5236';
-  ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
-  // grotte (contour lissé)
-  ctx.beginPath();
-  for (const loop of room.outline) {
-    loop.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
+  // rocher (texture ou couleur de remplacement)
+  Decor.dessinerRoche(ctx, cam);
+  // grotte : fond lointain dessiné seulement à l'intérieur du contour
+  if (!room.chemin) {
+    room.chemin = new Path2D();
+    for (const loop of room.outline) {
+      loop.forEach(([x, y], i) => (i ? room.chemin.lineTo(x, y) : room.chemin.moveTo(x, y)));
+      room.chemin.closePath();
+    }
   }
-  ctx.fillStyle = '#2b2118';
-  ctx.fill('evenodd');
+  ctx.save();
+  ctx.clip(room.chemin, 'evenodd');
+  Decor.dessinerFond(ctx, cam, room);
+  ctx.restore();
+  // contour de la grotte
   ctx.strokeStyle = '#3d2d1c'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
-  ctx.stroke();
+  ctx.stroke(room.chemin);
   // sorties vers d'autres salles
   ctx.fillStyle = 'rgba(255, 210, 90, 0.35)';
   for (const e of room.exits) {
