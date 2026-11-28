@@ -28,5 +28,13 @@ const CONFIG = {
   PARALLAX_AVANT: 0,       // premier plan : 0 = fixe à l'écran (1 = suit la caméra comme le décor)
   OBSCURITE: 0.85,         // 0 = tout est éclairé, 1 = noir complet
   LUMIERE_SINGE: 260,      // rayon de lumière autour du singe (px)
-  LUMIERE_LANTERNE: 300    // rayon de lumière autour d'une lanterne (px)
+  LUMIERE_LANTERNE: 300,   // rayon de lumière autour d'une lanterne (px)
+
+  // Ambiance (chaque réglage à 0 coupe l'effet)
+  OMBRE_CONTOUR: 0.35,     // ombre douce le long du contour de la grotte
+  VIGNETTE: 0.45,          // assombrissement des bords de l'écran
+  POUSSIERES: 60,          // nombre de grains de poussière
+  BRAISES: 12,             // nombre de braises
+  FAISCEAUX: 0.12,         // intensité des faisceaux de lumière
+  BALANCEMENT: 3           // balancement des lanternes (degrés ; chaque lanterne a le sien dans DECOR)
 };

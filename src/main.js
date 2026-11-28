@@ -23,11 +23,15 @@ function draw() {
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawRoom(ctx, ROOM, cam);
+  Ambiance.ombreContour(ctx, ROOM);
   Decor.dessinerObjets(ctx, cam);
   drawPlayer(ctx, player);
   ctx.restore();
+  Ambiance.particules(ctx, cam);
   Decor.dessinerAvantPlan(ctx, cam);
   Lumiere.dessiner(ctx, cam, player, performance.now() / 1000);
+  Ambiance.faisceaux(ctx, cam, ROOM);
+  Ambiance.vignette(ctx);
   ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
   if (modeTest) ctx.fillText('MODE TEST (vol) : touche T ou bouton Options pour quitter', 12, 48);
   ctx.fillText(Input.state.gamepad ? 'Manette détectée' : 'Clavier (appuie sur un bouton de la manette pour l\'activer)', 12, 24);

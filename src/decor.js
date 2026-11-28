@@ -52,7 +52,9 @@ const Decor = (() => {
   // --- Objets de décor : { image, x, y, largeur, ancrage, lumiere, repetition }
   // x, y : position dans la salle (pixels) ; ancrage : quel point de l'image est placé en (x, y)
   // ('haut', 'bas' ou 'centre') ; lumiere : true = l'objet éclaire autour de lui ;
-  // repetition : longueur sur laquelle l'objet est répété horizontalement (x = bord gauche).
+  // repetition : longueur sur laquelle l'objet est répété horizontalement (x = bord gauche) ;
+  // balancement : angle max en degrés du balancement autour du point d'accroche (haut de l'objet),
+  // multiplié par BALANCEMENT / 3 (config.js) : 0 dans la config = immobile.
   // L'ordre de la liste est l'ordre de dessin. Sol de la grande chambre : y ≈ 3185.
   // Étai : largeur 150 -> hauteur 280 (sommet à y = 2910) ; ses lanternes sont accrochées à sa traverse.
   const DECOR = [
@@ -64,14 +66,14 @@ const Decor = (() => {
     { image: 'poutre.png',   x: 1900, y: 3190, largeur: 150, ancrage: 'bas' },
     { image: 'poutre.png',   x: 2250, y: 3190, largeur: 150, ancrage: 'bas' },
     // lanternes accrochées aux étais
-    { image: 'lanterne.png', x: 750,  y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1350, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1950, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 2300, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
+    { image: 'lanterne.png', x: 750,  y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { image: 'lanterne.png', x: 1350, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { image: 'lanterne.png', x: 1950, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { image: 'lanterne.png', x: 2300, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
     // puits
-    { image: 'lanterne.png', x: 1900, y: 1900, largeur: 50, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1950, y: 1100, largeur: 50, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1900, y: 400,  largeur: 50, ancrage: 'haut', lumiere: true }
+    { image: 'lanterne.png', x: 1900, y: 1900, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { image: 'lanterne.png', x: 1950, y: 1100, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { image: 'lanterne.png', x: 1900, y: 400,  largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 }
   ];
 
   // dimensions à l'écran d'un objet (garde les proportions de l'image)
@@ -130,8 +132,15 @@ const Decor = (() => {
         continue;
       }
       if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
-      if (img) ctx.drawImage(img, r.x, r.y, r.w, r.h);
-      else { // remplacement : petit cercle jaune
+      if (img) {
+        const amp = (o.balancement || 0) * CONFIG.BALANCEMENT / 3;
+        if (amp) {   // balancement : période ≈ 3,5 s, déphasage différent pour chaque lanterne
+          const angle = amp * Math.sin(2 * Math.PI * performance.now() / 3500 + o.x * 0.013 + o.y * 0.002);
+          ctx.save(); ctx.translate(o.x, r.y); ctx.rotate(angle * Math.PI / 180);
+          ctx.drawImage(img, -r.w / 2, 0, r.w, r.h);
+          ctx.restore();
+        } else ctx.drawImage(img, r.x, r.y, r.w, r.h);
+      } else { // remplacement : petit cercle jaune
         ctx.fillStyle = '#ffcf5a'; ctx.strokeStyle = '#7a5a1a'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(o.x, r.y + r.h / 2, o.largeur / 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
