@@ -13,7 +13,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - 3 sorties vers d'autres salles (haut du puits, gauche au sol, couloir à droite) : marquées en doré, mais murs invisibles pour l'instant (les autres salles n'existent pas)
 - Plateformes provisoires **supprimées** : sans elles, seul le sol de la grande chambre est accessible à pied
 - **Mode test (vol)** : touche T ou bouton Options pour voler partout dans la salle (avec collisions) ; flèches/ZQSD ou stick/croix. Sert à visiter la salle pendant la décoration
-- **Décor avec les vraies images** (9 images ChatGPT dans `assets/decor/`, préparées par `outils/preparer_images.py` : fond vert retiré, marges rognées, réduites, total 3,6 Mo). Fond lointain à 8 % de la caméra, roche en motif répété (carreau ≈ 400 px, raccords adoucis), premiers plans haut/bas, lumière (halos du singe et des lanternes, `LUMIERE_LANTERNE` = 300). Objets placés dans la grande chambre (`DECOR` dans `src/decor.js`) : rails sur 2100 px, caisses, wagonnet, 4 étais avec une lanterne chacun ; 3 lanternes dans le puits
+- **Décor avec les vraies images** (9 images ChatGPT dans `assets/decor/`, préparées par `outils/preparer_images.py` : fond vert retiré, marges rognées, réduites, total 3,6 Mo). Fond lointain à 8 % de la caméra, roche en motif répété (carreau ≈ 400 px, raccords adoucis), premiers plans haut/bas **fixes à l'écran** (`PARALLAX_AVANT` = 0 : 0 = fixe, 1 = suit la caméra), lumière (halos du singe et des lanternes, `LUMIERE_LANTERNE` = 300). Objets placés dans la grande chambre (`DECOR` dans `src/decor.js`) : rails sur 2100 px, caisses, wagonnet, 4 étais avec une lanterne chacun ; 3 lanternes dans le puits
 - Petites marches du sol (≤ 14 px, `STEP_UP`) franchies sans sauter
 - Testé sur l'appareil de Loïc (GitHub Pages) : la v1 fonctionne
 
@@ -21,6 +21,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - Clavier (Playwright, Chromium) : marche sur tout le sol dans les deux sens, rendu du départ, du gros bloc, du puits et du haut, aucune erreur console
 - Mode test : vol au clavier (reste dans la salle, retombe en le quittant) et à la manette simulée (Options + stick)
 - Décor : sans image (couleurs de remplacement) puis avec les 9 vraies images : aucune erreur de console, aucun 404, aucun pixel vert résiduel, parallaxe du fond mesurée à 8 %, raccords de la roche mesurés (écart des bords opposés 3,1 → 2,2, contre 1,9 entre pixels voisins). Captures vérifiées : départ, chambre, wagonnet, puits, gros bloc
+- Premier plan fixe : position mesurée à l'écran pour 4 positions de caméra (x = 318, 918, 1518, 1768) : toujours (0, 0) pour le haut et (0, 333) pour le bas, contre un décalage variable avant ; captures à x = 700 et x = 1900 identiques pour le premier plan ; aucune erreur de console
 - Manette : seulement **simulée** (API Gamepad simulée)
 
 ## À tester par Loïc
