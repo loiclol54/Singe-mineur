@@ -59,3 +59,11 @@ Note : ChatGPT a peint ces silhouettes en vert plus foncé sur le vert (et non e
 ```
 Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Silhouettes plus proches de poutres en bois, de piliers de roche et de chaînes qui pendent, en brun-noir, un peu plus contrastées que le fond lointain, avec beaucoup d'espace vide entre les formes, motif répétable dans tous les sens sans raccord visible. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
 ```
+
+## 10. Bord de roche peint — `bord_roche.png` (paysage 1536×1024)
+
+```
+Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Une bande horizontale de bord de roche de mine, vue de profil comme le dessus d'un sol rocheux, qui s'étend sur toute la largeur de l'image, de gauche à droite, au milieu de l'image, et fait environ 350 pixels de haut. En haut de la bande : un bord irrégulier avec de petits cailloux, des pierres qui dépassent, un peu de mousse sèche et des fissures, avec un fin liseré plus clair de teinte chaude sur le bord supérieur. En dessous : de la roche brun foncé avec des veines et des fissures, sur environ quatre fois la hauteur du bord irrégulier. Le motif doit se répéter à l'horizontale sans raccord visible entre le bord gauche et le bord droit. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
+```
+
+Note : cette image contient de la mousse jaune-verte. L'outil la retire du fond vert par **distance à la couleur du fond** (et non par excès de vert) pour conserver la mousse, puis rend la bande répétable par un fondu de recouvrement de 12 % de la largeur.

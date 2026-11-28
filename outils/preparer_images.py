@@ -4,7 +4,7 @@
 Usage : python3 outils/preparer_images.py DOSSIER_SOURCES [DOSSIER_SORTIE]
  - DOSSIER_SOURCES contient : fond_mine.png, roche.png, lanterne.png, poutre.png, rails.png,
    wagonnet.png, caisses.png, fond_milieu_1.png, fond_milieu_2.png
-   (les images absentes du dossier sont simplement ignorées)
+   bord_roche.png (les images absentes du dossier sont simplement ignorées)
  - DOSSIER_SORTIE (par défaut assets/decor)
 Ce qui est fait : retrait du fond vert #00FF00 (vraie transparence), rognage des marges vides,
 réduction de taille, raccords de la roche adoucis, PNG optimisés sans métadonnées.
@@ -23,6 +23,10 @@ COUCHES = {'fond_milieu_1': 'translucide', 'fond_milieu_2': 'opaque'}
 TAILLE_COUCHE = 768
 # Adoucir les raccords des couches par mélange avec l'image décalée : DÉSACTIVÉ, car les images générées sont déjà
 # presque répétables et le mélange crée des doubles fantômes bien visibles (vérifié sur une mosaïque 2×2).
+# Bande de bord de roche (suit le contour de la grotte) : largeur finale, fondu du bas, fondu de recouvrement
+BANDE_LARGEUR = 1024
+BANDE_FONDU_BAS = 1 / 3                  # le tiers inférieur de la bande s'estompe en transparence
+BANDE_RECOUVREMENT = 0.12                # part de la largeur mélangée pour rendre la bande répétable
 RACCORDS = False
 COULEUR_SILHOUETTE = (52, 62, 86)        # bleu-gris foncé
 OPACITE_SILHOUETTE = 0.85                # opacité maximale des silhouettes les plus sombres
@@ -43,6 +47,12 @@ def rogner(im):
     alpha = np.array(im)[..., 3]
     ys, xs = np.nonzero(alpha > 8)
     return im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+
+def rogner_vertical(im):
+    """Comme rogner(), mais seulement en hauteur : on garde toute la largeur (la bande doit rester répétable)."""
+    alpha = np.array(im)[..., 3]
+    ys = np.nonzero((alpha > 8).any(axis=1))[0]
+    return im.crop((0, ys.min(), im.size[0], ys.max() + 1))
 
 def reduire(im, max_dim=None, largeur=None):
     w, h = im.size
@@ -101,6 +111,45 @@ def raccords_rgba(im):
     rgb = np.where(alpha > 0.5, mix[..., :3] / np.maximum(alpha / 255, 1e-6), 0)
     return Image.fromarray(np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8), 'RGBA')
 
+def retirer_vert_prudent(im):
+    """Retrait du fond vert par DISTANCE à la couleur du fond (garde la mousse jaune-verte, que le retrait habituel,
+    basé sur l'excès de vert, effacerait). Les pixels de bord sont « démélangés » du vert au lieu d'être écrêtés."""
+    a = np.array(im.convert('RGB')).astype(np.float32)
+    pur = (a[..., 1] > 235) & (a[..., 0] < 40) & (a[..., 2] < 40)
+    fond = np.median(a[pur], axis=0) if pur.any() else np.array([2, 250, 3], np.float32)
+    d = np.sqrt(((a - fond) ** 2).sum(-1))
+    alpha = np.clip((d - 60) / 80, 0, 1)                           # d <= 60 : transparent ; d >= 140 : opaque
+    rgb = (a - (1 - alpha[..., None]) * fond) / np.maximum(alpha[..., None], 0.08)   # retire le vert mélangé au bord
+    rgb[alpha == 0] = 0
+    return Image.fromarray(np.dstack([rgb.clip(0, 255), alpha * 255]).round().astype(np.uint8), 'RGBA'), fond
+
+def nettoyer_fond_residuel(im, fond):
+    """Après réduction : les pixels presque transparents qui ressemblent encore au vert du fond sont supprimés."""
+    a = np.array(im)
+    d = np.sqrt(((a[..., :3].astype(np.float32) - fond) ** 2).sum(-1))
+    a[(a[..., 3] < 200) & (d < 90)] = 0
+    return Image.fromarray(a, 'RGBA')
+
+def fondu_bas(im, part):
+    """Estompe en transparence (dégradé linéaire) la partie basse de l'image."""
+    a = np.array(im).astype(np.float32); h = a.shape[0]
+    y = np.arange(h, dtype=np.float32); debut = h * (1 - part)
+    a[..., 3] *= np.clip(1 - (y - debut) / (h - debut), 0, 1)[:, None]
+    return Image.fromarray(a.round().astype(np.uint8), 'RGBA')
+
+def fondu_recouvrement(im, part):
+    """Rend une bande répétable horizontalement SANS fantômes : la fin de la bande est fondue dans son début
+    (couleurs pré-multipliées), puis on retire la partie recouverte. La bande finale est plus courte de `part`."""
+    a = np.array(im).astype(np.float32)
+    pre = np.dstack([a[..., :3] * a[..., 3:] / 255, a[..., 3:]])
+    h, w = pre.shape[:2]; o = int(round(w * part))
+    t = np.linspace(0, 1, o, dtype=np.float32)[None, :, None]
+    nouveau = pre[:, :w - o].copy()
+    nouveau[:, :o] = pre[:, w - o:] * (1 - t) + pre[:, :o] * t
+    al = nouveau[..., 3:]
+    rgb = np.where(al > 0.5, nouveau[..., :3] / np.maximum(al / 255, 1e-6), 0)
+    return Image.fromarray(np.dstack([rgb, al]).clip(0, 255).round().astype(np.uint8), 'RGBA')
+
 def enregistrer(im, chemin):
     im.save(chemin, 'PNG', optimize=True)               # aucune métadonnée n'est ajoutée
     return os.path.getsize(chemin)
@@ -148,6 +197,20 @@ def main(sources, sortie='assets/decor'):
         print('%s (%s) : écart bords gauche/droite %.1f -> %.1f ; haut/bas %.1f -> %.1f (pixels voisins : %.1f et %.1f)'
               % (nom, mode, avant[0], apres[0], avant[1], apres[1], apres[2], apres[3]))
         sortir(nom, im)
+    if source('bord_roche'):
+        im, fond = retirer_vert_prudent(Image.open(source('bord_roche')))
+        im = rogner_vertical(im)
+        im = im.resize((BANDE_LARGEUR, max(1, round(im.size[1] * BANDE_LARGEUR / im.size[0]))), Image.LANCZOS)
+        im = nettoyer_fond_residuel(im, fond)
+        im = fondu_bas(im, BANDE_FONDU_BAS)
+        avant = ecart_bords_rgba(im)
+        ratio = avant[0] / max(avant[2], 1e-6)
+        if ratio > 2:
+            im = fondu_recouvrement(im, BANDE_RECOUVREMENT)
+        apres = ecart_bords_rgba(im)
+        print('bord_roche : écart bords gauche/droite %.1f (voisins %.1f, rapport %.1f) -> %.1f (voisins %.1f) %s'
+              % (avant[0], avant[2], ratio, apres[0], apres[2], '[fondu de recouvrement appliqué]' if ratio > 2 else '[raccord déjà bon]'))
+        sortir('bord_roche', im)
     print('TOTAL %.2f Mo' % (total / 1024 / 1024))
 
 if __name__ == '__main__':

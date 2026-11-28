@@ -1,4 +1,4 @@
-// Décor : fond lointain, couches intermédiaires, roche et objets.
+// Décor : fond lointain, couches intermédiaires, roche, bords de roche peints et objets.
 // Les images sont dans assets/decor/. Si une image manque, une couleur de remplacement est utilisée :
 // le jeu reste toujours jouable.
 
@@ -41,6 +41,7 @@ const Decor = (() => {
 
   charger('fond_mine.png', false);
   charger('roche.png', false);
+  charger('bord_roche.png', false);
   charger('fond_milieu_1.png', false);
   charger('fond_milieu_2.png', false);
   charger('lanterne.png', false);
@@ -48,6 +49,69 @@ const Decor = (() => {
   charger('rails.png', false);
   charger('wagonnet.png', false);
   charger('caisses.png', false);
+
+  // --- Bords de roche peints : une bande qui suit tout le contour de la grotte, côté roche ---
+  // La bande est dessinée comme un ruban : x le long du contour, y vers la roche (à l'opposé de la grotte).
+  // Le contour est orienté avec la grotte à droite de la direction de marche ; la rotation retourne donc
+  // automatiquement la bande au plafond et la tourne sur les murs.
+  let segments = null;          // précalcul : un segment par couple de points consécutifs du contour
+  let bandeCv = null, bandeProf = 0;   // bande remise à la bonne taille une fois pour toutes (dessin 1:1)
+
+  function preparerSegments(room) {
+    const pts = room.outline[0], n = pts.length;
+    segments = [];
+    let u = 0;                                   // position cumulée le long du contour (pour le motif)
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n];
+      const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+      if (len < 0.01) continue;
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      segments.push({
+        x0, y0, tx: dx / len, ty: dy / len, len, u,
+        dedans: mx >= 0 && mx <= room.width && my >= 0 && my <= room.height,   // jamais hors de la salle
+        minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1)
+      });
+      u += len;
+    }
+  }
+
+  function preparerBande(img) {
+    const prof = Math.round(CONFIG.BORD_PROFONDEUR);
+    if (bandeCv && bandeProf === prof) return;
+    bandeProf = prof;
+    bandeCv = document.createElement('canvas');
+    bandeCv.width = Math.max(1, Math.round(img.width * prof / img.height)); bandeCv.height = prof;
+    const g = bandeCv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, bandeCv.width, bandeCv.height);
+  }
+
+  // À appeler dans le repère du monde (avec le décalage de la caméra), après drawRoom.
+  function dessinerBords(ctx, cam, room) {
+    const img = images['bord_roche.png'];
+    if (!img || !CONFIG.BORD_OPACITE || !room.outline || !room.outline[0]) return;   // sans l'image : rien
+    if (!segments) preparerSegments(room);
+    preparerBande(img);
+    const W = bandeCv.width, H = bandeCv.height, dy = -CONFIG.BORD_DECALAGE;
+    const marge = H + 20, g0x = cam.x - marge, g1x = cam.x + CONFIG.W + marge, g0y = cam.y - marge, g1y = cam.y + CONFIG.H + marge;
+    ctx.save();
+    ctx.globalAlpha = CONFIG.BORD_OPACITE;
+    for (const g of segments) {
+      if (!g.dedans || g.maxx < g0x || g.minx > g1x || g.maxy < g0y || g.miny > g1y) continue;   // visibles seulement
+      ctx.save();
+      ctx.transform(g.tx, g.ty, g.ty, -g.tx, g.x0, g.y0);      // x : le long du contour ; y : vers la roche
+      const longueur = g.len + 2;                                 // 1 px de recouvrement de chaque côté : pas de fente
+      let su = (g.u - 1) % W; if (su < 0) su += W;                // tranche du motif qui correspond à ce segment
+      if (su + longueur <= W) ctx.drawImage(bandeCv, su, 0, longueur, H, -1, dy, longueur, H);
+      else {                                                       // la tranche déborde de la fin du motif : on la coupe en deux
+        const reste = W - su;
+        ctx.drawImage(bandeCv, su, 0, reste, H, -1, dy, reste, H);
+        ctx.drawImage(bandeCv, 0, 0, longueur - reste, H, -1 + reste, dy, longueur - reste, H);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 
   // --- Objets de décor : { image, x, y, largeur, ancrage, lumiere, repetition }
   // x, y : position dans la salle (pixels) ; ancrage : quel point de l'image est placé en (x, y)
@@ -183,5 +247,5 @@ const Decor = (() => {
     });
   }
 
-  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, lumieres, placeFond };
+  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, placeFond };
 })();

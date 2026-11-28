@@ -28,6 +28,9 @@ const CONFIG = {
   PARALLAX_MILIEU_1: 0.2,  // couche de fond lointaine (fond_milieu_1) : 20 % du mouvement de la caméra
   PARALLAX_MILIEU_2: 0.45, // couche de fond plus proche (fond_milieu_2) : 45 %
   OPACITE_MILIEU: 1,       // opacité des deux couches (0 = cachées)
+  BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
+  BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
+  BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)
   OBSCURITE: 0.85,         // 0 = tout est éclairé, 1 = noir complet
   LUMIERE_SINGE: 260,      // rayon de lumière autour du singe (px)
   LUMIERE_LANTERNE: 300,   // rayon de lumière autour d'une lanterne (px)

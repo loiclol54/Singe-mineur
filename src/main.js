@@ -23,6 +23,7 @@ function draw() {
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawRoom(ctx, ROOM, cam);
+  Decor.dessinerBords(ctx, cam, ROOM);
   Ambiance.ombreContour(ctx, ROOM);
   Decor.dessinerObjets(ctx, cam);
   drawPlayer(ctx, player);
