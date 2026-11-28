@@ -45,3 +45,17 @@ Génère une image au format paysage 1536×1024. Style dessin cartoon fait main 
 ```
 Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Un petit tas de caisses en bois et de tonneaux de mine, vue de face, un seul groupe centré. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
 ```
+
+## 8. Couche de fond lointaine — `fond_milieu_1.png` (carré 1024×1024, bouge à 20 %)
+
+```
+Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Silhouettes lointaines et floues de cadres d'étais de mine en bois et d'arches de roche, en bleu-gris foncé très peu contrasté, avec beaucoup d'espace vide entre les formes, motif répétable dans tous les sens sans raccord visible. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
+```
+
+Note : ChatGPT a peint ces silhouettes en vert plus foncé sur le vert (et non en bleu-gris). L'outil utilise donc l'obscurité du vert comme opacité et recolore les silhouettes en bleu-gris foncé par code (`COULEUR_SILHOUETTE` dans `outils/preparer_images.py`).
+
+## 9. Couche de fond plus proche — `fond_milieu_2.png` (carré 1024×1024, bouge à 45 %)
+
+```
+Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Silhouettes plus proches de poutres en bois, de piliers de roche et de chaînes qui pendent, en brun-noir, un peu plus contrastées que le fond lointain, avec beaucoup d'espace vide entre les formes, motif répétable dans tous les sens sans raccord visible. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
+```

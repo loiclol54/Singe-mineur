@@ -1,4 +1,4 @@
-// Décor : fond lointain, roche et objets.
+// Décor : fond lointain, couches intermédiaires, roche et objets.
 // Les images sont dans assets/decor/. Si une image manque, une couleur de remplacement est utilisée :
 // le jeu reste toujours jouable.
 
@@ -13,7 +13,7 @@ const Decor = (() => {
   function charger(nom, cle) {
     const img = new Image();
     images[nom] = null;
-    img.onload = () => { images[nom] = cle ? retirerVert(img) : img; motifRoche = null; };
+    img.onload = () => { images[nom] = cle ? retirerVert(img) : img; motifRoche = null; motifs = {}; };
     img.onerror = () => { images[nom] = null; };
     img.src = DOSSIER + nom;
   }
@@ -41,6 +41,8 @@ const Decor = (() => {
 
   charger('fond_mine.png', false);
   charger('roche.png', false);
+  charger('fond_milieu_1.png', false);
+  charger('fond_milieu_2.png', false);
   charger('lanterne.png', false);
   charger('poutre.png', false);
   charger('rails.png', false);
@@ -102,6 +104,33 @@ const Decor = (() => {
     return { x: cam.x - cam.x * p, y: cam.y - cam.y * p, w: img.width * echelle, h: img.height * echelle };
   }
 
+  // --- Couches de fond intermédiaires : motifs répétés dans les deux sens, avec leur propre parallaxe.
+  // echelle : taille du carreau de 768 px à l'écran (plus petit = plus loin).
+  const COUCHES = [
+    { image: 'fond_milieu_1.png', parallaxe: () => CONFIG.PARALLAX_MILIEU_1, echelle: 0.6 },
+    { image: 'fond_milieu_2.png', parallaxe: () => CONFIG.PARALLAX_MILIEU_2, echelle: 0.75 }
+  ];
+  let motifs = {};
+
+  // À appeler dans le repère du monde, à l'intérieur de la grotte. Sans l'image : la couche n'est pas dessinée.
+  function dessinerCouches(ctx, cam) {
+    if (!CONFIG.OPACITE_MILIEU) return;
+    const rx = Math.round(cam.x), ry = Math.round(cam.y);
+    for (const c of COUCHES) {
+      const img = images[c.image];
+      if (!img) continue;
+      const p = c.parallaxe();
+      const motif = motifs[c.image] || (motifs[c.image] = ctx.createPattern(img, 'repeat'));
+      // le motif est posé pour que sa position à l'écran se décale de p × le mouvement de la caméra
+      motif.setTransform(new DOMMatrix().translate(rx * (1 - p), ry * (1 - p)).scale(c.echelle));
+      ctx.save();
+      ctx.globalAlpha = CONFIG.OPACITE_MILIEU;
+      ctx.fillStyle = motif;
+      ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+      ctx.restore();
+    }
+  }
+
   function dessinerFond(ctx, cam, room) {
     const img = images['fond_mine.png'];
     if (img) {
@@ -113,6 +142,7 @@ const Decor = (() => {
       ctx.fillStyle = g;
       ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
     }
+    dessinerCouches(ctx, cam);   // fond lointain → couche 1 → couche 2
   }
 
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.

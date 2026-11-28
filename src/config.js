@@ -25,6 +25,9 @@ const CONFIG = {
   CAM_LOOKAHEAD: 80,       // avance de la caméra dans le sens du déplacement
 
   PARALLAX_FOND: 0.08,     // le fond lointain bouge de 8 % du mouvement de la caméra
+  PARALLAX_MILIEU_1: 0.2,  // couche de fond lointaine (fond_milieu_1) : 20 % du mouvement de la caméra
+  PARALLAX_MILIEU_2: 0.45, // couche de fond plus proche (fond_milieu_2) : 45 %
+  OPACITE_MILIEU: 1,       // opacité des deux couches (0 = cachées)
   OBSCURITE: 0.85,         // 0 = tout est éclairé, 1 = noir complet
   LUMIERE_SINGE: 260,      // rayon de lumière autour du singe (px)
   LUMIERE_LANTERNE: 300,   // rayon de lumière autour d'une lanterne (px)

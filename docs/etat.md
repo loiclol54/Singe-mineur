@@ -16,7 +16,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - **Décor avec les vraies images** (7 images ChatGPT dans `assets/decor/`, préparées par `outils/preparer_images.py` : fond vert retiré, marges rognées, réduites, total 3,2 Mo). Fond lointain à 8 % de la caméra, roche en motif répété (carreau ≈ 400 px, raccords adoucis), lumière (halos du singe et des lanternes, `LUMIERE_LANTERNE` = 300). Objets placés dans la grande chambre (`DECOR` dans `src/decor.js`) : rails sur 2100 px, caisses, wagonnet, 4 étais avec une lanterne chacun ; 3 lanternes dans le puits
 - **Ambiance en code** (`src/ambiance.js`, réglages dans `src/config.js`, chacun à 0 coupe l'effet) : ombre douce le long du contour (`OMBRE_CONTOUR`), vignettage (`VIGNETTE`), poussière et braises avec parallaxe (`POUSSIERES`, `BRAISES`), 4 faisceaux de lumière (`FAISCEAUX`, liste `FAISCEAUX` dans `src/ambiance.js`), lanternes qui se balancent de ±3° (`BALANCEMENT`, option `balancement` dans `DECOR`)
 - **Paysage sur téléphone** (`src/ecran.js`, `index.html`) : plein écran sans défilement ni zoom ni menu d'appui long, image 16:9 toujours entière (bandes noires si l'écran est plus allongé, marges d'encoche), message « Tourne ton téléphone en mode paysage » en portrait avec jeu en pause (sans saut au retour), bouton « Plein écran » (tente aussi de verrouiller le paysage). Rien ne change sur ordinateur
-- Petites marches du sol (≤ 14 px, `STEP_UP`) franchies sans sauter
+- **2 couches de fond supplémentaires** (`fond_milieu_1.png` à 20 % de la caméra, `fond_milieu_2.png` à 45 %) : motifs 768×768 répétés dans les deux sens à l'intérieur de la grotte (`dessinerCouches` dans `src/decor.js`, réglages `PARALLAX_MILIEU_1`, `PARALLAX_MILIEU_2`, `OPACITE_MILIEU` dans `src/config.js`, échelles 0,6 et 0,75 dans `decor.js`). `fond_milieu_1` était peinte en vert sur vert : `outils/preparer_images.py` l'extrait (l'obscurité = l'opacité) et la recolore en bleu-gris (≤ 14 px, `STEP_UP`) franchies sans sauter
 - Testé sur l'appareil de Loïc (GitHub Pages) : la v1 fonctionne
 
 ## Testé
@@ -25,6 +25,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - Décor : sans image (couleurs de remplacement) puis avec les 9 vraies images : aucune erreur de console, aucun 404, aucun pixel vert résiduel, parallaxe du fond mesurée à 8 %, raccords de la roche mesurés (écart des bords opposés 3,1 → 2,2, contre 1,9 entre pixels voisins). Captures vérifiées : départ, chambre, wagonnet, puits, gros bloc
 - Écran (simulation tactile, navigateur sans interface) : paysage 844×390, 915×412, 740×360 et tablette 1180×820 : image 16:9 entière, aucun défilement, message caché, bouton présent ; portrait 390×844 : message visible, singe immobile après 2 s de touche droite ; retour en paysage : reprise sans saut ; ordinateur 1280×720 et fenêtre étroite : ni message ni bouton, jeu normal ; aucune erreur de console. **Non testé** : verrouillage réel de l'orientation, comportement sur iPhone (le plein écran n'y existe pas sur Safari iPhone) et vrai téléphone Android
 - Ambiance : aucune erreur de console ; chaque réglage à 0 coupe son effet ; vitesse 60,3 images/s contre 60,7 avant, dessin 2,17 ms contre 2,07 ms par image (navigateur sans interface, donc à confirmer sur téléphone) ; les 7 lanternes oscillent bien entre −3° et +3°, immobiles quand `BALANCEMENT` = 0 ; captures avant/après aux 4 endroits, singe lisible
+- 2 couches de fond : décalage mesuré exactement à 20 % et 45 % de la caméra en horizontal (x = 618, 1918, 1518) et en vertical (y = 157, 1557, 2750) ; aucune erreur de console, aucun 404 ; aucun pixel vert résiduel sur les 2 images ; vitesse 60,0 images/s contre 60,7 avant et dessin 2,27 ms contre 2,27 ms (navigateur sans interface) ; captures avant/après au départ, dans la chambre, dans le puits
 - Suppression du premier plan (silhouettes haut/bas) : plus de référence dans le code ni de 404 ; l'outil `outils/preparer_images.py` tourne avec 7 images (résultats identiques aux images du dépôt) et ignore les images absentes ; captures avant/après : milieu de l'image identique (écart 0,3 à 0,7), changement seulement en haut et en bas
 - Manette : seulement **simulée** (API Gamepad simulée)
 
@@ -34,6 +35,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 
 ## À faire
 - [ ] Rails : couture visible tous les 440 px (traverses coupées ou doublées au raccord) ; à corriger en régénérant l'image avec un motif répétable, ou en ajustant la largeur d'un élément
+- [ ] Couche `fond_milieu_2` assez présente : ses poutres brunes ressemblent aux étais du plan de jeu et encombrent un peu la scène ; à adoucir (baisser `OPACITE_MILIEU` vers 0,6, ou l'assombrir à la préparation de l'image)
 - [ ] Faisceaux de lumière : bords un peu nets, positions estimées (à ajuster dans la liste `FAISCEAUX` de `src/ambiance.js`) ; à vérifier sur téléphone pour la vitesse
 - [ ] Zones sombres (puits, près du gros bloc) : peu de lumière loin des lanternes ; ajuster `OBSCURITE` ou ajouter des lanternes si besoin
 - [ ] Loïc : dessiner les plateformes de la salle 1 et les salles suivantes
@@ -42,7 +44,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - [ ] Première capacité : double saut
 - [ ] Feuille de route de l'ambiance (inspirée de Hollow Knight / Silksong, voir `docs/jeu.md`), dans l'ordre :
   1. [x] Ambiance en code : vignettage, ombre douce le long du contour, poussière, faisceaux de lumière, lanternes qui se balancent
-  2. [ ] 2 couches de fond supplémentaires (silhouettes à ~20 % et ~45 % de la caméra)
+  2. [x] 2 couches de fond supplémentaires (silhouettes à ~20 % et ~45 % de la caméra)
   3. [ ] Bords de roche peints qui suivent le contour de la grotte
   4. [ ] Nouveau premier plan (remplace l'ancien, supprimé) : éléments épars plus rapides que la caméra (option)
   5. [ ] Éditeur de placement des objets (mode test)
