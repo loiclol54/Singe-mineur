@@ -37,6 +37,17 @@ Chaque salle est dessinée à la main par Loïc : un trait noir qui est le **con
 
 Claude convertit la photo avec `outils/dessin_vers_salle.py` (contour lissé + collisions par rectangles, dans un fichier généré `src/salleN.js`). Pas de grille de tuiles dessinée à la main. Les plateformes sont ajoutées à part dans `src/room.js`.
 
+## Références visuelles
+Le style et la mise en scène des salles s'inspirent de l'ambiance et des techniques de **Hollow Knight** et **Hollow Knight : Silksong** (inspiration seulement : aucune copie d'images ni de personnages). Points à retenir :
+- **Plusieurs couches de profondeur** qui défilent à des vitesses différentes (fond très lointain presque immobile, plan de jeu, premier plan).
+- **Décor sombre et peu saturé**, pour que le personnage reste toujours lisible.
+- **Une palette par zone**, avec des touches chaudes (lanternes, braises) qui ressortent sur des fonds froids.
+- **Lumière dessinée**, complétée par des halos, des faisceaux de lumière et un vignettage sur les bords de l'écran.
+- **Premier plan sombre et flou**, qui donne de la profondeur.
+- **Atmosphère animée** : poussière, braises, chaînes, lanternes qui vacillent. Presque rien n'est parfaitement immobile.
+- **Salles composées à partir d'éléments réutilisables** (rochers, poutres, stalactites) avec des **bords de roche peints** au sol, au plafond et sur les murs.
+- **Caméra douce**, avec possibilité de regarder en haut ou en bas.
+
 ## Première version jouable (v1)
 Une salle plus grande que l'écran avec :
 - déplacement gauche/droite

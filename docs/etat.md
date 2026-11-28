@@ -35,6 +35,13 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - [ ] Salles reliées entre elles (passage par les sorties)
 - [ ] Boutons tactiles pour le téléphone (si souhaité)
 - [ ] Première capacité : double saut
+- [ ] Feuille de route de l'ambiance (inspirée de Hollow Knight / Silksong, voir `docs/jeu.md`), dans l'ordre :
+  1. [ ] Ambiance en code : vignettage, ombre douce le long du contour, poussière, faisceaux de lumière, lanternes qui se balancent
+  2. [ ] 2 couches de fond supplémentaires (silhouettes à ~20 % et ~45 % de la caméra)
+  3. [ ] Bords de roche peints qui suivent le contour de la grotte
+  4. [ ] Premier plan avec éléments épars plus rapides que la caméra (option)
+  5. [ ] Éditeur de placement des objets (mode test)
+  6. [ ] Regard haut/bas de la caméra
 
 ## Plus tard
 Double saut, dash, saut mural, pioche/grappin, combat, ennemis, plusieurs salles, sprites dessinés main.
