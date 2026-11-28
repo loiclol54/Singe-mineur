@@ -1,4 +1,4 @@
-// Décor : mur de fond, boisage de mine (2 couches), roche, bords de roche peints et objets.
+// Décor : mur de fond, boisage de mine, couches de profondeur (silhouettes ancrées au sol et au plafond), roche, bords de roche peints et objets.
 // Les images sont dans assets/decor/. Si une image manque, une couleur de remplacement est utilisée :
 // le jeu reste toujours jouable.
 
@@ -41,6 +41,7 @@ const Decor = (() => {
 
   charger('fond_mur.png', false);
   charger('bois_planches.png', false);
+  for (const nom of ['couche_lointaine_sol', 'couche_lointaine_plafond', 'couche_moyenne_sol', 'couche_moyenne_plafond']) charger(nom + '.png', false);
   charger('roche.png', false);
   charger('bord_roche.png', false);
   charger('lanterne.png', false);
@@ -364,26 +365,114 @@ const Decor = (() => {
   }
 
   // À appeler dans le repère du monde, à l'intérieur de la grotte.
-  function dessinerBoisages(ctx, cam) {
-    if (!CONFIG.OPACITE_MILIEU) return;
+  function dessinerBoisage(ctx, cam, c) {
+    const opacite = CONFIG.OPACITE_MILIEU * c.opacite();
+    if (!opacite) return;
     const rx = Math.round(cam.x), ry = Math.round(cam.y);
-    for (const c of BOISAGES) {
-      const opacite = CONFIG.OPACITE_MILIEU * c.opacite();
-      if (!opacite) continue;
-      const tuile = tuiles[c.nom] || (tuiles[c.nom] = fabriquerTuile(c));
-      const motif = motifs[c.nom] || (motifs[c.nom] = ctx.createPattern(tuile, 'repeat'));
-      const p = c.parallaxe();
-      // le motif est posé pour que sa position à l'écran se décale de p × le mouvement de la caméra
-      motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))));
+    const tuile = tuiles[c.nom] || (tuiles[c.nom] = fabriquerTuile(c));
+    const motif = motifs[c.nom] || (motifs[c.nom] = ctx.createPattern(tuile, 'repeat'));
+    const p = c.parallaxe();
+    // le motif est posé pour que sa position à l'écran se décale de p × le mouvement de la caméra
+    motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))));
+    ctx.save();
+    ctx.globalAlpha = opacite;
+    ctx.fillStyle = motif;
+    ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+    ctx.restore();
+  }
+
+  // --- Couches de profondeur (technique Hollow Knight) : bandes de roche peintes ANCRÉES au sol ou au plafond ---
+  // Chaque bande est une image répétée à l'horizontale, posée sur le sol (ou sous le plafond) réel de la salle. L'image
+  // est prolongée de EXTRUSION_COUCHE px sous le sol (ou au-dessus du plafond) par outils/preparer_images.py : la masse de
+  // roche continue sous le sol, donc aucune fente n'apparaît quand la caméra bouge et que la parallaxe décale la couche.
+  const EXTRUSION_COUCHE = 400;    // même valeur que EXTRUSION dans outils/preparer_images.py
+  const TRANCHE = 32;              // la bande est dessinée en tranches verticales de 32 px (pour le fondu des extrémités)
+  const FONDU_EXTREMITE = 150;     // largeur du fondu aux extrémités des bandes qui ne finissent pas contre un mur
+  // Une bande n'est alignée avec le vrai sol (ou plafond) qu'à sa caméra de référence. Quand la caméra s'en éloigne, la parallaxe la
+  // décale : elle disparaît donc en fondu au-delà de TOLERANCE_VERTICALE px de décalage (totalement à TOLERANCE + FONDU_VERTICAL).
+  const TOLERANCE_VERTICALE = 120, FONDU_VERTICAL = 200;
+  // Bandes : { image, type: 'sol' | 'plafond', x0, x1, y (ligne d'ancrage), fondu: { gauche, droite } }.
+  // Hauteurs relevées sur les collisions de la salle 1 (vérifiées par script).
+  const COUCHES_PROFONDEUR = [
+    { nom: 'couche_1', echelle: 0.8, teinte: '#2b3446', force: 0.55, brume: 0.25,                // lointaine : bleu-gris, brumeuse
+      parallaxe: () => CONFIG.PARALLAX_COUCHE_1, opacite: () => CONFIG.OPACITE_COUCHE_1,
+      bandes: [
+        { image: 'couche_lointaine_sol.png',     type: 'sol',     x0: 0,    x1: 2330, y: 3185 },                    // sol de la grande chambre
+        { image: 'couche_lointaine_sol.png',     type: 'sol',     x0: 2430, x1: 3300, y: 2565, fondu: { gauche: true } },   // dessus du gros bloc
+        { image: 'couche_lointaine_plafond.png', type: 'plafond', x0: 0,    x1: 1650, y: 2210, fondu: { droite: true } },   // plafond de la chambre
+        { image: 'couche_lointaine_plafond.png', type: 'plafond', x0: 2200, x1: 3200, y: 2130, fondu: { gauche: true } }    // plafond à droite du puits
+      ] },
+    { nom: 'couche_2', echelle: 1.0, teinte: '#2e2b33', force: 0.5, brume: 0,                      // moyenne : plus sombre et plus nette
+      parallaxe: () => CONFIG.PARALLAX_COUCHE_2, opacite: () => CONFIG.OPACITE_COUCHE_2,
+      bandes: [
+        { image: 'couche_moyenne_sol.png',     type: 'sol',     x0: 0,    x1: 2330, y: 3185 },
+        { image: 'couche_moyenne_sol.png',     type: 'sol',     x0: 2430, x1: 3300, y: 2565, fondu: { gauche: true } },
+        { image: 'couche_moyenne_plafond.png', type: 'plafond', x0: 0,    x1: 1650, y: 2210, fondu: { droite: true } },
+        { image: 'couche_moyenne_plafond.png', type: 'plafond', x0: 2200, x1: 3200, y: 2130, fondu: { gauche: true } }
+      ] }
+  ];
+
+  // Image d'une bande : mise à l'échelle de la couche, teintée (puis voilée de brume) UNE SEULE FOIS (mise en cache).
+  function fabriquerBande(couche, nomImage) {
+    const img = images[nomImage];
+    if (!img) return null;
+    const s = couche.echelle, w = Math.round(img.width * s), h = Math.round(img.height * s);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, w, h);
+    g.globalCompositeOperation = 'source-atop';                        // la teinte ne touche que les pixels visibles
+    g.globalAlpha = couche.force; g.fillStyle = couche.teinte; g.fillRect(0, 0, w, h);
+    if (couche.brume) { g.globalAlpha = couche.brume; g.fillStyle = '#8c9bb5'; g.fillRect(0, 0, w, h); }
+    return { cv, w, h, ext: Math.round(EXTRUSION_COUCHE * s) };
+  }
+
+  // À appeler dans le repère du monde, à l'intérieur de la grotte. Sans les images : rien n'est dessiné.
+  function dessinerCouche(ctx, cam, room, couche) {
+    const opacite = couche.opacite();
+    if (!opacite) return;
+    const rx = Math.round(cam.x), ry = Math.round(cam.y), p = couche.parallaxe();
+    const borne = (v, a, b) => Math.max(a, Math.min(b, v));
+    for (const b of couche.bandes) {
+      const cle = couche.nom + '|' + b.image;
+      let t = tuiles[cle];
+      if (t === undefined) t = tuiles[cle] = fabriquerBande(couche, b.image);   // null tant que l'image n'est pas chargée
+      if (!t) continue;
+      // caméra de référence : joueur posé sur le sol (ou sous le plafond), bornée aux limites de la salle. À cet endroit la
+      // ligne d'ancrage coïncide exactement avec le sol ou le plafond réel ; ailleurs la couche se décale selon sa parallaxe.
+      const rcx = borne((b.x0 + b.x1) / 2 - CONFIG.W / 2, 0, room.width - CONFIG.W);
+      const rcy = borne(b.y - (b.type === 'sol' ? 0.8 : 0.2) * CONFIG.H, 0, room.height - CONFIG.H);
+      const ax = Math.round(b.x0 - rcx * (1 - p) - rx * p);           // bord gauche de la bande, à l'écran
+      const bx = ax + Math.round(b.x1 - b.x0);                        // bord droit
+      const ay = Math.round(b.y - rcy * (1 - p) - ry * p);            // ligne d'ancrage, à l'écran
+      const haut = b.type === 'sol' ? ay - (t.h - t.ext) : ay - t.ext;   // haut de l'image à l'écran
+      if (haut > CONFIG.H || haut + t.h < 0 || ax > CONFIG.W || bx < 0) continue;   // hors écran
+      const decalage = Math.abs(ry - rcy) * (1 - p);                  // écart vertical entre la bande et la vraie surface (px)
+      const present = borne(1 - (decalage - TOLERANCE_VERTICALE) / FONDU_VERTICAL, 0, 1);   // disparaît quand elle n'est plus alignée
+      if (present <= 0) continue;
+      const fg = b.fondu && b.fondu.gauche, fd = b.fondu && b.fondu.droite;
       ctx.save();
-      ctx.globalAlpha = opacite;
-      ctx.fillStyle = motif;
-      ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+      for (let a = Math.max(ax, 0); a < Math.min(bx, CONFIG.W); a += TRANCHE) {
+        const l = Math.min(TRANCHE, Math.min(bx, CONFIG.W) - a);
+        const milieu = a + l / 2;
+        let alpha = opacite * present;                                // fondu aux extrémités qui ne finissent pas contre un mur
+        if (fg) alpha *= borne((milieu - ax) / FONDU_EXTREMITE, 0, 1);
+        if (fd) alpha *= borne((bx - milieu) / FONDU_EXTREMITE, 0, 1);
+        if (alpha <= 0.004) continue;
+        ctx.globalAlpha = alpha;
+        let su = (a - ax) % t.w;                                      // colonne de départ dans le motif répété
+        let reste = l, dx = a;
+        while (reste > 0) {                                           // une tranche peut chevaucher la fin du motif
+          const n = Math.min(reste, t.w - su);
+          ctx.drawImage(t.cv, su, 0, n, t.h, rx + dx, ry + haut, n, t.h);
+          reste -= n; dx += n; su = 0;
+        }
+      }
       ctx.restore();
     }
   }
 
-  // Mur de fond : roche peinte de la salle teintée froid, puis la brume (fond_mur.png) par-dessus, puis boisage 1 et 2.
+  // Mur de fond : roche peinte de la salle teintée froid, puis la brume (fond_mur.png), puis boisages et couches de profondeur.
   // Sans roche.png : fond_mur.png seul ; sans aucune des deux : dégradé sombre.
   // Appelée par drawRoom (room.js), à l'intérieur du contour de la grotte. Même parallaxe (PARALLAX_FOND) pour les deux.
   function dessinerFond(ctx, cam, room) {
@@ -409,7 +498,11 @@ const Decor = (() => {
       ctx.fillStyle = g;
       ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
     }
-    dessinerBoisages(ctx, cam);
+    // mur → boisage 1 → couche lointaine → boisage 2 → couche moyenne
+    dessinerBoisage(ctx, cam, BOISAGES[0]);
+    dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[0]);
+    dessinerBoisage(ctx, cam, BOISAGES[1]);
+    dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
   }
 
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.
