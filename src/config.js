@@ -18,6 +18,8 @@ const CONFIG = {
   COYOTE: 0.1,             // temps (s) pour sauter juste après avoir quitté un bord
   BUFFER: 0.12,            // temps (s) où un appui trop tôt est retenu
 
+  FLY_SPEED: 700,          // vitesse du mode test (vol)
+
   DEADZONE: 0.25,          // zone morte du stick
   CAM_SMOOTH: 6,           // douceur de la caméra
   CAM_LOOKAHEAD: 80        // avance de la caméra dans le sens du déplacement

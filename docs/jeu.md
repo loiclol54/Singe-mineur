@@ -30,6 +30,7 @@ Mêlée à la pioche : coups rapprochés, ennemis simples, puis boss. Pas avant 
 - Carré : attaque pioche (plus tard)
 - Rond : dash (plus tard)
 - Clavier : flèches ou Q/D + espace
+- Mode test (vol, pour visiter les salles) : T ou bouton Options, puis flèches/ZQSD ou stick/croix
 
 ## Salles
 Chaque salle est dessinée à la main par Loïc : un trait noir qui est le **contour de la grotte** (rocher de l'autre côté du trait, singe dessiné à l'échelle). Là où le trait touche le bord de la photo, c'est une **sortie vers une autre salle**. Les petits traits ou points collés au contour sont des arrêts de crayon, ignorés.

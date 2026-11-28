@@ -5,9 +5,13 @@ const player = createPlayer(ROOM.spawn);
 const cam = createCamera();
 updateCamera(cam, player, ROOM, true);
 
+let modeTest = false;
+
 function step() {
   Input.update();
-  updatePlayer(player, Input.state, ROOM);
+  if (Input.state.testPressed) { modeTest = !modeTest; player.vx = player.vy = 0; }
+  if (modeTest) updatePlayerFly(player, Input.state, ROOM);
+  else updatePlayer(player, Input.state, ROOM);
   if (player.y > ROOM.height + 200) { // sécurité : tombé hors de la salle
     Object.assign(player, createPlayer(ROOM.spawn));
   }
@@ -22,6 +26,7 @@ function draw() {
   drawPlayer(ctx, player);
   ctx.restore();
   ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
+  if (modeTest) ctx.fillText('MODE TEST (vol) : touche T ou bouton Options pour quitter', 12, 48);
   ctx.fillText(Input.state.gamepad ? 'Manette détectée' : 'Clavier (appuie sur un bouton de la manette pour l\'activer)', 12, 24);
 }
 

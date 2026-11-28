@@ -57,6 +57,18 @@ function updatePlayer(p, input, room) {
   }
 }
 
+// Mode test : le singe vole dans toute la salle (avec collisions) pour la visiter.
+function updatePlayerFly(p, input, room) {
+  const dt = CONFIG.DT;
+  p.vx = input.x * CONFIG.FLY_SPEED; p.vy = input.y * CONFIG.FLY_SPEED;
+  if (input.x !== 0) p.facing = input.x > 0 ? 1 : -1;
+  p.onGround = false;
+  p.x += p.vx * dt;
+  for (const s of room.solids) if (overlaps(p, s)) p.x = p.vx > 0 ? s.x - p.w : s.x + s.w;
+  p.y += p.vy * dt;
+  for (const s of room.solids) if (overlaps(p, s)) p.y = p.vy > 0 ? s.y - p.h : s.y + s.h;
+}
+
 function drawPlayer(ctx, p) {
   // Forme provisoire : un rectangle orange avec un œil.
   ctx.fillStyle = '#d98a2b';
