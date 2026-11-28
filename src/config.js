@@ -30,6 +30,7 @@ const CONFIG = {
   OPACITE_MILIEU: 1,       // multiplicateur d'opacité des deux boisages (0 = cachés)
   OPACITE_BOISAGE_1: 0.7,  // opacité du boisage lointain
   OPACITE_BOISAGE_2: 0.85, // opacité du boisage plus proche
+  OPACITE_BRUME: 0.5,      // opacité de la brume (fond_mur.png) posée sur la roche du mur de fond
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)

@@ -177,12 +177,20 @@ const Decor = (() => {
     };
   }
 
-  // L × H : taille d'une cellule ; la tuile contient 2 × 2 cellules. teinte / force : couleur posée par-dessus le bois.
+  // --- Réglages du style peint du boisage (en pixels, à l'échelle de la tuile) ---
+  const CONTOUR = 4;                        // épaisseur du contour sombre
+  const CONTOUR_COULEUR = 'rgba(20, 10, 5, 0.95)';   // brun très sombre
+  const TREMBLE = 1.5;                      // tremblé des bords (±px), périodique sur la tuile
+  const OMBRE_DECALAGE = 8, OMBRE_FLOU = 8, OMBRE_FORCE = 0.25;   // ombre portée douce sur le mur
+  const LUMIERE_PEINTE = 'rgba(255, 230, 180, 0.22)', OMBRE_PEINTE = 'rgba(0, 0, 0, 0.38)';   // dégradé de volume
+
+  // L × H : taille d'une cellule ; la tuile contient 2 × 2 cellules. teinte / force : couleur posée par-dessus le bois
+  // (légère pour que le grain reste visible). brume : voile clair ajouté par-dessus (perspective atmosphérique).
   // bois : échelle de départ de la texture de bois (ajustée pour que le grain se raccorde d'une tuile à l'autre).
   const BOISAGES = [
-    { nom: 'boisage_1', L: 420, H: 340, poteau: 34, poutre: 28, teinte: '#2b3446', force: 0.8, bois: 0.4, graine: 11,
-      parallaxe: () => CONFIG.PARALLAX_MILIEU_1, opacite: () => CONFIG.OPACITE_BOISAGE_1 },     // lointain, bleu-gris
-    { nom: 'boisage_2', L: 640, H: 520, poteau: 56, poutre: 46, teinte: '#3a2c26', force: 0.6, bois: 0.5, graine: 23,
+    { nom: 'boisage_1', L: 420, H: 340, poteau: 34, poutre: 28, teinte: '#2b3446', force: 0.5, brume: 0.12, bois: 0.4, graine: 11,
+      parallaxe: () => CONFIG.PARALLAX_MILIEU_1, opacite: () => CONFIG.OPACITE_BOISAGE_1 },     // lointain, bleu-gris, plus clair
+    { nom: 'boisage_2', L: 640, H: 520, poteau: 56, poutre: 46, teinte: '#3a2c26', force: 0.35, brume: 0, bois: 0.5, graine: 23,
       parallaxe: () => CONFIG.PARALLAX_MILIEU_2, opacite: () => CONFIG.OPACITE_BOISAGE_2 }      // plus proche, brun sombre
   ];
 
@@ -192,6 +200,7 @@ const Decor = (() => {
     const g = cv.getContext('2d');
     const bois = images['bois_planches.png'];
     const alea = aleatoire(c.graine);
+    const reel = (a, b) => a + (b - a) * alea();
     // le grain se raccorde d'une tuile à l'autre : un nombre ENTIER de motifs sur la hauteur (poteaux) et la largeur (poutres)
     const taille = bois ? bois.height : 512;
     const echV = H / Math.max(1, Math.round(H / (taille * c.bois))) / taille;
@@ -203,51 +212,154 @@ const Decor = (() => {
       return m;
     };
     const mV = motifBois(0, echV), mH = motifBois(90, echH), mG = motifBois(45, c.bois), mD = motifBois(-45, c.bois);
-    const rect = (x, y, w, h) => { const p = new Path2D(); p.rect(x, y, w, h); return p; };
-    const forme = (chemin, motif) => {                                 // bois + contour sombre
-      g.fillStyle = motif; g.fill(chemin);
-      g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(18, 10, 6, 0.9)'; g.stroke(chemin);
-    };
     const yPoutre = j => j * c.H + 0.3 * c.H;                          // milieu de la poutre de la rangée j
     const xPoteau = i => i * c.L + c.L / 2;                            // milieu du poteau de la colonne i
     const k = Math.min(0.28 * c.L, 0.35 * c.H);                        // taille d'une jambe de force
+    const EXTRA = 40;                                                  // les pièces dépassent de la tuile : contours et ombres hors tuile
 
-    // 1) jambes de force (dessinées en premier : leurs extrémités sont cachées sous le poteau et la poutre)
+    // Tremblé PÉRIODIQUE sur `longueur` (nombre entier de cycles) : les bords se raccordent d'une tuile à l'autre.
+    const tremblement = longueur => {
+      const harm = [[5, 0.5], [11, 0.3], [23, 0.2]].map(([n, p]) => [n + Math.floor(alea() * 4), alea() * 6.2832, p]);
+      return t => TREMBLE * harm.reduce((s, [n, ph, p]) => s + p * Math.sin(6.2832 * n * t / longueur + ph), 0);
+    };
+    // pièces : { chemin, motif, degrade: [x0, y0, x1, y1] }
+    const pieces = { jambes: [], poutres: [], poteaux: [] };
+    const poteau = i => {                                              // bords gauche et droit qui tremblent sur toute la hauteur
+      const x0 = xPoteau(i) - c.poteau / 2, fg = tremblement(H), fd = tremblement(H), p = new Path2D();
+      for (let y = -EXTRA; y <= H + EXTRA; y += 8) p[y === -EXTRA ? 'moveTo' : 'lineTo'](x0 + fg(y), y);
+      for (let y = H + EXTRA; y >= -EXTRA; y -= 8) p.lineTo(x0 + c.poteau + fd(y), y);
+      p.closePath();
+      return { chemin: p, motif: mV, degrade: [x0, 0, x0 + c.poteau, 0] };
+    };
+    const poutre = j => {                                              // bords haut et bas qui tremblent sur toute la largeur
+      const y0 = yPoutre(j) - c.poutre / 2, fh = tremblement(W), fb = tremblement(W), p = new Path2D();
+      for (let x = -EXTRA; x <= W + EXTRA; x += 8) p[x === -EXTRA ? 'moveTo' : 'lineTo'](x, y0 + fh(x));
+      for (let x = W + EXTRA; x >= -EXTRA; x -= 8) p.lineTo(x, y0 + c.poutre + fb(x));
+      p.closePath();
+      return { chemin: p, motif: mH, degrade: [0, y0, 0, y0 + c.poutre], y0 };
+    };
+    for (let i = 0; i < 2; i++) pieces.poteaux.push(poteau(i));
+    for (let j = 0; j < 2; j++) pieces.poutres.push(poutre(j));
+    // jambes de force : présentes ou non selon un tirage à graine fixe ; contour légèrement irrégulier
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) for (const cote of [-1, 1]) {
-      if (alea() > 0.7) continue;                                      // tirage à graine fixe : certaines manquent, pour varier
+      if (alea() > 0.7) continue;
       const bas = yPoutre(j) + c.poutre / 2;                           // dessous de la poutre
       const sx = xPoteau(i) + cote * (c.poteau / 2 - 2), sy = bas + k; // départ : contre le poteau, sous la poutre
       const ex = sx + cote * (k + 2), ey = bas - 2;                    // arrivée : dans la poutre (45°)
-      const l = Math.hypot(ex - sx, ey - sy), nx = (ey - sy) / l * c.poutre * 0.4, ny = -(ex - sx) / l * c.poutre * 0.4;
-      const p = new Path2D();
-      p.moveTo(sx + nx, sy + ny); p.lineTo(sx - nx, sy - ny); p.lineTo(ex - nx, ey - ny); p.lineTo(ex + nx, ey + ny); p.closePath();
-      forme(p, cote < 0 ? mG : mD);
+      const l = Math.hypot(ex - sx, ey - sy), ep = c.poutre * 0.4, nx = (ey - sy) / l * ep, ny = -(ex - sx) / l * ep;
+      const sommets = [[sx + nx, sy + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [sx - nx, sy - ny]], p = new Path2D();
+      let premier = true;
+      for (let v = 0; v < 4; v++) {                                    // chaque côté est coupé en tronçons de ~18 px, légèrement déplacés
+        const [ax, ay] = sommets[v], [bx, by] = sommets[(v + 1) % 4], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 18));
+        for (let m = 0; m < n; m++) {
+          const t = m / n, jx = reel(-1.2, 1.2), jy = reel(-1.2, 1.2);
+          if (premier) { p.moveTo(ax + (bx - ax) * t + jx, ay + (by - ay) * t + jy); premier = false; }
+          else p.lineTo(ax + (bx - ax) * t + jx, ay + (by - ay) * t + jy);
+        }
+      }
+      p.closePath();
+      pieces.jambes.push({ chemin: p, motif: cote < 0 ? mG : mD, degrade: [sx - nx, sy - ny, sx + nx, sy + ny] });
     }
-    // 2) poutres horizontales : traversent TOUTE la largeur de la tuile (les contours latéraux sortent de la tuile)
+    const forme = piece => {                                           // bois + volume peint + contour sombre
+      g.fillStyle = piece.motif; g.fill(piece.chemin);
+      g.save(); g.clip(piece.chemin);
+      const [x0, y0, x1, y1] = piece.degrade, d = g.createLinearGradient(x0, y0, x1, y1);
+      d.addColorStop(0, LUMIERE_PEINTE); d.addColorStop(0.45, 'rgba(255, 230, 180, 0)'); d.addColorStop(1, OMBRE_PEINTE);
+      g.fillStyle = d; g.fillRect(-EXTRA, -EXTRA, W + 2 * EXTRA, H + 2 * EXTRA);
+      g.restore();
+      g.lineWidth = CONTOUR; g.lineJoin = 'round'; g.strokeStyle = CONTOUR_COULEUR; g.stroke(piece.chemin);
+    };
+    const toutes = [].concat(pieces.jambes, pieces.poutres, pieces.poteaux);
+
+    // 0) ombre portée douce sur le mur : seule l'ombre est dessinée (les formes sont tracées hors de la tuile)
+    g.save();
+    const DECAL = 10000;
+    g.shadowColor = 'rgba(0, 0, 0, ' + OMBRE_FORCE + ')'; g.shadowBlur = OMBRE_FLOU;
+    g.shadowOffsetX = OMBRE_DECALAGE + DECAL; g.shadowOffsetY = OMBRE_DECALAGE;
+    g.translate(-DECAL, 0); g.fillStyle = '#000';
+    for (const piece of toutes) g.fill(piece.chemin);
+    g.restore();
+    // 1) jambes de force (extrémités cachées sous le poteau et la poutre), 2) poutres
+    for (const piece of pieces.jambes) forme(piece);
+    for (const piece of pieces.poutres) forme(piece);
+    // 3) mousse jaune-verte sur le dessus de certaines poutres (posée sur le bord supérieur : attachée)
     for (let j = 0; j < 2; j++) {
-      const y = yPoutre(j) - c.poutre / 2;
-      forme(rect(-10, y, W + 20, c.poutre), mH);
-      g.fillStyle = 'rgba(255, 225, 180, 0.22)'; g.fillRect(0, y + 3, W, 2);      // liseré clair sur le dessus
-    }
-    // 3) poteaux verticaux : traversent TOUTE la hauteur de la tuile
-    for (let i = 0; i < 2; i++) {
-      const x = xPoteau(i) - c.poteau / 2;
-      forme(rect(x, -10, c.poteau, H + 20), mV);
-      g.fillStyle = 'rgba(255, 225, 180, 0.22)'; g.fillRect(x + 3, 0, 2, H);       // liseré clair sur le côté gauche
-    }
-    // 4) bandes de fer sur les poteaux (sous la poutre et les jambes de force)
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-      const n = 1 + (alea() > 0.5 ? 1 : 0);
-      for (let b = 0; b < n; b++) {
-        const y = j * c.H + (0.75 + 0.2 * (n === 1 ? alea() : b * 0.5 + alea() * 0.1)) * c.H - 12;
-        forme(rect(xPoteau(i) - c.poteau / 2 - 3, y, c.poteau + 6, 12), '#2a2a30');
-        g.fillStyle = 'rgba(255, 255, 255, 0.15)'; g.fillRect(xPoteau(i) - c.poteau / 2 - 1, y + 2, c.poteau + 2, 1);
+      const y = yPoutre(j) - c.poutre / 2 + 2, n = 2 + Math.floor(alea() * 3);
+      for (let m = 0; m < n; m++) {
+        const x = reel(40, W - 40), lames = 5 + Math.floor(alea() * 3), haut = reel(0.4, 0.8) * c.poutre, large = reel(0.9, 1.4) * c.poutre;
+        const p = new Path2D(); p.moveTo(x - large / 2, y);
+        for (let b = 0; b < lames; b++) {
+          const bx = x - large / 2 + (b + 0.5) * large / lames, h = haut * reel(0.5, 1), dx = reel(-3, 3);
+          p.lineTo(bx - large / lames / 2, y); p.lineTo(bx + dx, y - h); p.lineTo(bx + large / lames / 2, y);
+        }
+        p.lineTo(x + large / 2, y); p.closePath();
+        g.fillStyle = alea() > 0.5 ? '#8c8a28' : '#a09a30'; g.fill(p);
+        g.lineWidth = 2; g.lineJoin = 'round'; g.strokeStyle = 'rgba(40, 30, 6, 0.85)'; g.stroke(p);
       }
     }
-    // 5) teinte par-dessus (uniquement là où il y a du bois)
+    // 4) chaînes qui pendent du dessous de certaines poutres : 3 à 6 maillons, loin des poteaux, des jambes de force et des bords
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const libre = [];                                                // zones libres de la cellule (i, j) le long de la poutre
+      const gauche = [Math.max(i * c.L + 20, 20), xPoteau(i) - c.poteau / 2 - k - 12], droite = [xPoteau(i) + c.poteau / 2 + k + 12, Math.min((i + 1) * c.L - 20, W - 20)];
+      if (gauche[1] - gauche[0] > 12) libre.push(gauche);
+      if (droite[1] - droite[0] > 12) libre.push(droite);
+      const nb = Math.min(libre.length, alea() > 0.4 ? (alea() > 0.5 ? 2 : 1) : 0);
+      for (let m = 0; m < nb; m++) {
+        const [a0, a1] = libre[m], x = reel(a0 + 6, a1 - 6), maillons = 3 + Math.floor(alea() * 4), pas = 20;
+        let y = yPoutre(j) + c.poutre / 2 - 3;                         // départ : dans la poutre
+        for (let n = 0; n < maillons; n++) {
+          const large = n % 2 === 0 ? 5.5 : 2.6, p = new Path2D();     // maillons de face et de profil en alternance
+          p.ellipse(x, y + 9, large, 10, 0, 0, 6.2832);
+          g.fillStyle = '#6a5a48'; g.fill(p);
+          g.lineWidth = 2.2; g.strokeStyle = 'rgba(25, 15, 8, 0.95)'; g.stroke(p);
+          y += pas - 4;
+        }
+      }
+    }
+    // 5) poteaux verticaux (devant les poutres)
+    for (const piece of pieces.poteaux) forme(piece);
+    // 6) plaques de fer rouillé à rivets aux croisements poteau/poutre, comme sur les étais du jeu
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const cx = xPoteau(i), cy = yPoutre(j), w = c.poteau * 1.5, h = c.poutre * 1.4;
+      const p = new Path2D(); p.roundRect ? p.roundRect(cx - w / 2, cy - h / 2, w, h, 4) : p.rect(cx - w / 2, cy - h / 2, w, h);
+      const d = g.createLinearGradient(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+      d.addColorStop(0, '#9a6a3c'); d.addColorStop(0.5, '#6e5640'); d.addColorStop(1, '#4e4a4c');   // rouille brun-orangé puis fer gris
+      g.fillStyle = d; g.fill(p); g.lineWidth = 3; g.strokeStyle = CONTOUR_COULEUR; g.lineJoin = 'round'; g.stroke(p);
+      for (const dx of [-0.32, 0, 0.32]) {                            // 3 rivets
+        g.beginPath(); g.arc(cx + dx * w, cy, Math.max(2.5, c.poutre * 0.1), 0, 6.2832);
+        g.fillStyle = '#b08858'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = CONTOUR_COULEUR; g.stroke();
+      }
+    }
+    // 7) une bande de fer sur certains poteaux (sous la poutre et les jambes de force)
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      if (alea() > 0.6) continue;
+      const y = j * c.H + (0.75 + 0.2 * alea()) * c.H - 12, bx = xPoteau(i) - c.poteau / 2 - 3;
+      const p = new Path2D(); p.rect(bx, y, c.poteau + 6, 12);
+      g.fillStyle = '#4a4440'; g.fill(p); g.lineWidth = 3; g.strokeStyle = CONTOUR_COULEUR; g.stroke(p);
+      g.fillStyle = 'rgba(255, 255, 255, 0.15)'; g.fillRect(bx + 2, y + 2, c.poteau + 2, 1);
+    }
+    // 8) teinte par-dessus (uniquement là où il y a du bois), puis voile clair de brume pour les couches lointaines
     g.save();
-    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = c.force; g.fillStyle = c.teinte; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = c.force; g.fillStyle = c.teinte; g.fillRect(0, 0, W, H);
+    if (c.brume) { g.globalAlpha = c.brume; g.fillStyle = '#8c9bb5'; g.fillRect(0, 0, W, H); }
     g.restore();
+    return cv;
+  }
+
+  // Tuile du mur de fond : la roche peinte de la salle (roche.png), réduite et teintée froid (fabriquée une seule fois).
+  const MUR_ECHELLE = 0.5, MUR_TEINTE = '#2a3347', MUR_TEINTE_FORCE = 0.75, MUR_ASSOMBRI = 0.2;
+  function fabriquerMur() {
+    const roche = images['roche.png'];
+    if (!roche) return null;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = Math.round(roche.width * MUR_ECHELLE);
+    const g = cv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(roche, 0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = MUR_TEINTE_FORCE; g.fillStyle = MUR_TEINTE; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalAlpha = MUR_ASSOMBRI; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
     return cv;
   }
 
@@ -271,18 +383,27 @@ const Decor = (() => {
     }
   }
 
-  // Mur de fond (motif répété, parallaxe PARALLAX_FOND), puis boisage 1, puis boisage 2.
-  // Sans la texture : dégradé sombre. Appelée par drawRoom (room.js), à l'intérieur du contour de la grotte.
+  // Mur de fond : roche peinte de la salle teintée froid, puis la brume (fond_mur.png) par-dessus, puis boisage 1 et 2.
+  // Sans roche.png : fond_mur.png seul ; sans aucune des deux : dégradé sombre.
+  // Appelée par drawRoom (room.js), à l'intérieur du contour de la grotte. Même parallaxe (PARALLAX_FOND) pour les deux.
   function dessinerFond(ctx, cam, room) {
-    const img = images['fond_mur.png'];
-    const rx = Math.round(cam.x), ry = Math.round(cam.y);
-    if (img) {
-      const p = CONFIG.PARALLAX_FOND;
-      const motif = motifs['fond_mur'] || (motifs['fond_mur'] = ctx.createPattern(img, 'repeat'));
+    const rx = Math.round(cam.x), ry = Math.round(cam.y), p = CONFIG.PARALLAX_FOND;
+    const pose = (nom, source) => {
+      const motif = motifs[nom] || (motifs[nom] = ctx.createPattern(source, 'repeat'));
       motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))));
       ctx.fillStyle = motif;
       ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
-    } else {
+    };
+    if (!('mur' in tuiles)) tuiles.mur = fabriquerMur();               // null tant que roche.png n'est pas chargée
+    const mur = tuiles.mur, brume = images['fond_mur.png'];
+    if (mur) pose('mur', mur);
+    if (brume) {
+      ctx.save();
+      if (mur) ctx.globalAlpha = CONFIG.OPACITE_BRUME;                 // brume légère par-dessus la roche
+      pose('fond_mur', brume);
+      ctx.restore();
+    }
+    if (!mur && !brume) {
       const g = ctx.createLinearGradient(0, cam.y, 0, cam.y + CONFIG.H);
       g.addColorStop(0, '#15151d'); g.addColorStop(1, '#241b16');
       ctx.fillStyle = g;
