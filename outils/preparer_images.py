@@ -3,7 +3,7 @@
 
 Usage : python3 outils/preparer_images.py DOSSIER_SOURCES [DOSSIER_SORTIE]
  - DOSSIER_SOURCES contient : fond_mine.png, roche.png, lanterne.png, poutre.png, rails.png,
-   wagonnet.png, caisses.png, avant_plan_haut.png, avant_plan_bas.png
+   wagonnet.png, caisses.png (les images absentes du dossier sont simplement ignorées)
  - DOSSIER_SORTIE (par défaut assets/decor)
 Ce qui est fait : retrait du fond vert #00FF00 (vraie transparence), rognage des marges vides,
 réduction de taille, raccords de la roche adoucis, PNG optimisés sans métadonnées.
@@ -14,7 +14,6 @@ import numpy as np
 from PIL import Image
 
 OBJETS = ['lanterne', 'poutre', 'rails', 'wagonnet', 'caisses']   # plus grande dimension <= 700 px
-AVANT_PLANS = ['avant_plan_haut', 'avant_plan_bas']               # largeur 1152 px
 
 def retirer_vert(im):
     """Fond vert -> transparent. Bords adoucis, le vert est retiré des pixels de bord."""
@@ -74,22 +73,28 @@ def main(sources, sortie='assets/decor'):
         total += taille
         print('%-18s %5d x %-5d %6.0f Ko' % (nom + '.png', im.size[0], im.size[1], taille / 1024))
 
-    im = Image.open(os.path.join(sources, 'fond_mine.png')).convert('RGB')
-    sortir('fond_mine', im)
+    def source(nom):
+        chemin = os.path.join(sources, nom + '.png')
+        if os.path.exists(chemin): return chemin
+        print('%-18s absente du dossier source : ignorée' % (nom + '.png'))
+        return None
 
-    roche = reduire(Image.open(os.path.join(sources, 'roche.png')).convert('RGB'), 640)
-    roche = roche.resize((640, 640), Image.LANCZOS)
-    avant = ecart_bords(roche)
-    roche = raccords_roche(roche)
-    apres = ecart_bords(roche)
-    print('roche : écart bords gauche/droite %.1f -> %.1f ; haut/bas %.1f -> %.1f (pixels voisins : %.1f et %.1f)'
-          % (avant[0], apres[0], avant[1], apres[1], apres[2], apres[3]))
-    sortir('roche', roche)
+    if source('fond_mine'):
+        sortir('fond_mine', Image.open(source('fond_mine')).convert('RGB'))
+
+    if source('roche'):
+        roche = reduire(Image.open(source('roche')).convert('RGB'), 640)
+        roche = roche.resize((640, 640), Image.LANCZOS)
+        avant = ecart_bords(roche)
+        roche = raccords_roche(roche)
+        apres = ecart_bords(roche)
+        print('roche : écart bords gauche/droite %.1f -> %.1f ; haut/bas %.1f -> %.1f (pixels voisins : %.1f et %.1f)'
+              % (avant[0], apres[0], avant[1], apres[1], apres[2], apres[3]))
+        sortir('roche', roche)
 
     for nom in OBJETS:
-        sortir(nom, reduire(rogner(retirer_vert(Image.open(os.path.join(sources, nom + '.png')))), max_dim=700))
-    for nom in AVANT_PLANS:
-        sortir(nom, reduire(rogner(retirer_vert(Image.open(os.path.join(sources, nom + '.png')))), largeur=1152))
+        if source(nom):
+            sortir(nom, reduire(rogner(retirer_vert(Image.open(source(nom)))), max_dim=700))
     print('TOTAL %.2f Mo' % (total / 1024 / 1024))
 
 if __name__ == '__main__':

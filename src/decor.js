@@ -1,4 +1,4 @@
-// Décor : fond lointain, roche, objets et premier plan.
+// Décor : fond lointain, roche et objets.
 // Les images sont dans assets/decor/. Si une image manque, une couleur de remplacement est utilisée :
 // le jeu reste toujours jouable.
 
@@ -46,8 +46,6 @@ const Decor = (() => {
   charger('rails.png', false);
   charger('wagonnet.png', false);
   charger('caisses.png', false);
-  charger('avant_plan_haut.png', false);
-  charger('avant_plan_bas.png', false);
 
   // --- Objets de décor : { image, x, y, largeur, ancrage, lumiere, repetition }
   // x, y : position dans la salle (pixels) ; ancrage : quel point de l'image est placé en (x, y)
@@ -147,20 +145,6 @@ const Decor = (() => {
     }
   }
 
-  // --- Premier plan : collé aux bords haut et bas de l'écran, défile à PARALLAX_AVANT de la caméra.
-  // À appeler SANS le décalage de caméra (en coordonnées d'écran).
-  function dessinerAvantPlan(ctx, cam) {
-    for (const [nom, bas] of [['avant_plan_haut.png', false], ['avant_plan_bas.png', true]]) {
-      const img = images[nom];
-      if (!img) continue;
-      const w = CONFIG.W, h = img.height * w / img.width;
-      const y = bas ? CONFIG.H - h : 0;
-      const dx = -((cam.x * CONFIG.PARALLAX_AVANT) % w);
-      ctx.drawImage(img, dx, y, w, h);
-      ctx.drawImage(img, dx + w, y, w, h);
-    }
-  }
-
   // positions des lumières des objets (pour lumiere.js)
   function lumieres() {
     return DECOR.filter(o => o.lumiere).map(o => {
@@ -169,5 +153,5 @@ const Decor = (() => {
     });
   }
 
-  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, dessinerAvantPlan, lumieres, placeFond };
+  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, lumieres, placeFond };
 })();

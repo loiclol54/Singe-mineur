@@ -45,16 +45,3 @@ Génère une image au format paysage 1536×1024. Style dessin cartoon fait main 
 ```
 Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Un petit tas de caisses en bois et de tonneaux de mine, vue de face, un seul groupe centré. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
 ```
-
-## 8. Premier plan du haut — `avant_plan_haut.png` (paysage 1536×1024)
-
-```
-Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Silhouettes presque noires de stalactites, de racines et de chaînes qui pendent du haut de l'image, en bande le long du bord haut, le reste de l'image vide. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
-```
-
-## 9. Premier plan du bas — `avant_plan_bas.png` (paysage 1536×1024)
-
-```
-Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs chaudes un peu désaturées, aspect gouache, ambiance de vieille mine sous une montagne. Sans texte, sans personnage, sans filigrane. Silhouettes presque noires de gros rochers et de stalagmites en bande le long du bord bas de l'image, le reste de l'image vide. Sur fond vert uni #00FF00, sans ombre portée, sans dégradé.
-```
-

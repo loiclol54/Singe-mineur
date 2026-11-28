@@ -28,7 +28,6 @@ function draw() {
   drawPlayer(ctx, player);
   ctx.restore();
   Ambiance.particules(ctx, cam);
-  Decor.dessinerAvantPlan(ctx, cam);
   Lumiere.dessiner(ctx, cam, player, performance.now() / 1000);
   Ambiance.faisceaux(ctx, cam, ROOM);
   Ambiance.vignette(ctx);
