@@ -1,0 +1,24 @@
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+
+# Outils Node (si utilisés plus tard)
+node_modules/
+npm-debug.log*
+dist/
+.cache/
+
+# Logs et temporaires
+*.log
+*.tmp
+
+# Local / secrets
+.env
+.env.*
+.claude/settings.local.json

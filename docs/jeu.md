@@ -1,0 +1,45 @@
+# Singe mineur — Conception
+
+## Pitch
+Un petit singe mineur explore d'anciennes mines et grottes sous la montagne, pioche à la main. Metroidvania 2D : monde connecté, zones fermées par des capacités à débloquer, retours en arrière.
+
+## Univers et ton
+Mines abandonnées, cavernes, vieux rails, lanternes. Ton aventure, un peu mystérieux, accessible.
+
+## Technique
+- HTML + JavaScript pur + Canvas, sans bibliothèque.
+- Entrées : DualSense via l'API Gamepad ; clavier en secours.
+- Style visuel final : dessiné main / cartoon. En v1, formes colorées simples en attendant les sprites.
+
+## Mouvements
+| Capacité | Quand |
+|---|---|
+| Déplacement gauche/droite | v1 |
+| Saut (hauteur variable) | v1 |
+| Double saut | plus tard (à débloquer) |
+| Dash (esquive) | plus tard (à débloquer) |
+| Saut mural | plus tard (à débloquer) |
+| Grappin / pioche (s'accrocher, casser des blocs) | plus tard (à débloquer) |
+
+## Combat
+Mêlée à la pioche : coups rapprochés, ennemis simples, puis boss. Pas avant la v1.
+
+## Contrôles prévus (DualSense)
+- Stick gauche / croix : se déplacer
+- Croix (✕) : sauter
+- Carré : attaque pioche (plus tard)
+- Rond : dash (plus tard)
+- Clavier : flèches ou Q/D + espace
+
+## Première version jouable (v1)
+Une salle plus grande que l'écran avec :
+- déplacement gauche/droite
+- saut avec gravité
+- collisions avec sol, murs et plateformes
+- caméra qui suit le singe en douceur, bornée aux limites de la salle
+- manette DualSense + clavier
+
+Hors v1 : combat, ennemis, capacités, plusieurs salles, sauvegarde, son.
+
+## Idées pour la suite
+Capacités dans l'ordre : double saut → dash → saut mural → pioche/grappin ; puis plusieurs salles, ennemis, premier boss.
