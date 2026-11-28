@@ -4,11 +4,12 @@
 
 const Decor = (() => {
   const DOSSIER = 'assets/decor/';
-  const ECHELLE_ROCHE = 0.6;      // taille d'un carreau de roche (1 = taille de l'image)
+  const ECHELLE_ROCHE = 0.625;    // carreau de roche (640 px) affiché à ~400 px
 
   // --- Chargement des images (null tant qu'elle n'est pas chargée, ou si elle manque)
   const images = {};
-  // cle = true : on retire le fond vert uni #00FF00 (images d'objets et de premier plan)
+  // cle = true : retire le fond vert uni #00FF00 au chargement (inutile pour les images préparées par
+  // outils/preparer_images.py, qui sont déjà transparentes)
   function charger(nom, cle) {
     const img = new Image();
     images[nom] = null;
@@ -40,28 +41,37 @@ const Decor = (() => {
 
   charger('fond_mine.png', false);
   charger('roche.png', false);
-  charger('lanterne.png', true);
-  charger('poutre.png', true);
-  charger('rails.png', true);
-  charger('wagonnet.png', true);
-  charger('caisses.png', true);
-  charger('avant_plan_haut.png', true);
-  charger('avant_plan_bas.png', true);
+  charger('lanterne.png', false);
+  charger('poutre.png', false);
+  charger('rails.png', false);
+  charger('wagonnet.png', false);
+  charger('caisses.png', false);
+  charger('avant_plan_haut.png', false);
+  charger('avant_plan_bas.png', false);
 
-  // --- Objets de décor : { image, x, y, largeur, ancrage, lumiere }
+  // --- Objets de décor : { image, x, y, largeur, ancrage, lumiere, repetition }
   // x, y : position dans la salle (pixels) ; ancrage : quel point de l'image est placé en (x, y)
-  // ('haut', 'bas' ou 'centre') ; lumiere : true = l'objet éclaire autour de lui.
+  // ('haut', 'bas' ou 'centre') ; lumiere : true = l'objet éclaire autour de lui ;
+  // repetition : longueur sur laquelle l'objet est répété horizontalement (x = bord gauche).
+  // L'ordre de la liste est l'ordre de dessin. Sol de la grande chambre : y ≈ 3185.
+  // Étai : largeur 150 -> hauteur 280 (sommet à y = 2910) ; ses lanternes sont accrochées à sa traverse.
   const DECOR = [
-    // grande chambre (le sol est vers y = 3180)
-    { image: 'lanterne.png', x: 500,  y: 2960, largeur: 70, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1050, y: 2960, largeur: 70, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1600, y: 2960, largeur: 70, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 2000, y: 2960, largeur: 70, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 2300, y: 2960, largeur: 70, ancrage: 'haut', lumiere: true },
+    { image: 'rails.png',    x: 250,  y: 3190, largeur: 440, ancrage: 'bas', repetition: 2100 },
+    { image: 'caisses.png',  x: 330,  y: 3190, largeur: 170, ancrage: 'bas' },
+    { image: 'wagonnet.png', x: 1600, y: 3180, largeur: 200, ancrage: 'bas' },
+    { image: 'poutre.png',   x: 700,  y: 3190, largeur: 150, ancrage: 'bas' },
+    { image: 'poutre.png',   x: 1300, y: 3190, largeur: 150, ancrage: 'bas' },
+    { image: 'poutre.png',   x: 1900, y: 3190, largeur: 150, ancrage: 'bas' },
+    { image: 'poutre.png',   x: 2250, y: 3190, largeur: 150, ancrage: 'bas' },
+    // lanternes accrochées aux étais
+    { image: 'lanterne.png', x: 750,  y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
+    { image: 'lanterne.png', x: 1350, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
+    { image: 'lanterne.png', x: 1950, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
+    { image: 'lanterne.png', x: 2300, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true },
     // puits
-    { image: 'lanterne.png', x: 1900, y: 1900, largeur: 70, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1950, y: 1100, largeur: 70, ancrage: 'haut', lumiere: true },
-    { image: 'lanterne.png', x: 1900, y: 400,  largeur: 70, ancrage: 'haut', lumiere: true }
+    { image: 'lanterne.png', x: 1900, y: 1900, largeur: 50, ancrage: 'haut', lumiere: true },
+    { image: 'lanterne.png', x: 1950, y: 1100, largeur: 50, ancrage: 'haut', lumiere: true },
+    { image: 'lanterne.png', x: 1900, y: 400,  largeur: 50, ancrage: 'haut', lumiere: true }
   ];
 
   // dimensions à l'écran d'un objet (garde les proportions de l'image)
@@ -109,8 +119,17 @@ const Decor = (() => {
   function dessinerObjets(ctx, cam) {
     for (const o of DECOR) {
       const r = rectObjet(o);
-      if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
       const img = images[o.image];
+      if (o.repetition) {            // répété horizontalement à partir du bord gauche x
+        if (!img) continue;
+        for (let dx = 0; dx < o.repetition; dx += o.largeur) {
+          const x = o.x + dx;
+          if (x > cam.x + CONFIG.W || x + o.largeur < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
+          ctx.drawImage(img, x, r.y, o.largeur, r.h);
+        }
+        continue;
+      }
+      if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
       if (img) ctx.drawImage(img, r.x, r.y, r.w, r.h);
       else { // remplacement : petit cercle jaune
         ctx.fillStyle = '#ffcf5a'; ctx.strokeStyle = '#7a5a1a'; ctx.lineWidth = 3;

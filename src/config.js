@@ -28,5 +28,5 @@ const CONFIG = {
   PARALLAX_AVANT: 1.15,    // le premier plan bouge 15 % plus vite que la caméra
   OBSCURITE: 0.85,         // 0 = tout est éclairé, 1 = noir complet
   LUMIERE_SINGE: 260,      // rayon de lumière autour du singe (px)
-  LUMIERE_LANTERNE: 200    // rayon de lumière autour d'une lanterne (px)
+  LUMIERE_LANTERNE: 300    // rayon de lumière autour d'une lanterne (px)
 };
