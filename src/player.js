@@ -291,11 +291,236 @@ const drawPlayer = (() => {
     ctx.restore();
   }
 
+  function bonesOf(p) {
+    const [far, near] = p.limbs;
+    return [
+      [p.chest, p.head], [p.hip, p.chest],
+      [near.shoulder, near.elbow], [near.elbow, near.hand],
+      [far.shoulder, far.elbow], [far.elbow, far.hand],
+      [near.thigh, near.knee], [near.knee, near.foot], [near.foot, pt(near.foot.x + 12, near.foot.y)],
+      [far.thigh, far.knee], [far.knee, far.foot], [far.foot, pt(far.foot.x + 12, far.foot.y)],
+      ...p.tail.slice(1).map((joint, i) => [p.tail[i], joint])
+    ];
+  }
+
+  function sourceBones() {
+    const hip = pt(.65, .62), chest = pt(.66, .34);
+    const tail = [pt(.46,.68), pt(.39,.73), pt(.29,.76), pt(.17,.77), pt(.08,.74), pt(.05,.68), pt(.13,.63)];
+    return [
+      [chest, pt(.66,.22)], [hip, chest],
+      [pt(.47,.39), pt(.42,.49)], [pt(.42,.49), pt(.40,.65)],
+      [pt(.77,.39), pt(.83,.52)], [pt(.83,.52), pt(.88,.65)],
+      [pt(.56,.63), pt(.49,.77)], [pt(.49,.77), pt(.45,.94)], [pt(.45,.94), pt(.60,.96)],
+      [pt(.74,.63), pt(.73,.78)], [pt(.73,.78), pt(.75,.94)], [pt(.75,.94), pt(.95,.96)],
+      ...tail.slice(1).map((joint, i) => [tail[i], joint])
+    ].map(bone => bone.map(point => pt(-48 + point.x * 75, -150 + point.y * 150)));
+  }
+
+  // Masques dessinés sur les zones visibles de l’illustration d’origine.
+  const cutouts = [
+    [[.21,0],[1,0],[1,.19],[.88,.22],[.86,.31],[.77,.325],[.53,.32],[.48,.30],[.30,.30],[.29,.20],[.20,.19]],
+    [[.47,.30],[.70,.30],[.81,.325],[.84,.40],[.85,.49],[.84,.57],[.85,.63],[.77,.646],[.49,.64],[.44,.59],[.46,.462],[.40,.40]],
+    [[.41,.37],[.49,.35],[.55,.40],[.54,.45],[.51,.51],[.35,.53],[.31,.50],[.35,.43]],
+    [[.35,.48],[.51,.48],[.49,.54],[.49,.60],[.44,.627],[.31,.60],[.26,.57],[.30,.52]],
+    [[.74,.37],[.81,.365],[.85,.42],[.89,.52],[.81,.54],[.78,.45]],
+    [[.81,.49],[.88,.49],[.94,.58],[.91,.608],[.83,.627],[.81,.56]],
+    [[.52,.61],[.67,.61],[.70,.65],[.64,.76],[.61,.81],[.41,.81],[.43,.73],[.47,.67]],
+    [[.41,.76],[.625,.76],[.59,.89],[.56,.918],[.34,.91],[.35,.86]],
+    [[.365,.879],[.58,.885],[.58,.95],[.63,1],[.32,1],[.34,.947]],
+    [[.67,.61],[.84,.61],[.84,.70],[.82,.783],[.69,.81],[.63,.77],[.66,.69]],
+    [[.68,.76],[.826,.76],[.83,.827],[.85,.9],[.80,.916],[.64,.922],[.62,.85]],
+    [[.64,.884],[.84,.879],[.86,.922],[1,.933],[1,1],[.65,1],[.64,.962]],
+    [[.29,.73],[.39,.703],[.46,.663],[.49,.698],[.442,.75],[.33,.777],[.28,.773]],
+    [[.19,.735],[.34,.721],[.37,.763],[.29,.794],[.18,.797]],
+    [[.10,.731],[.24,.74],[.25,.797],[.10,.796],[.07,.77]],
+    [[.028,.694],[.12,.713],[.18,.763],[.135,.789],[.047,.77],[.018,.734]],
+    [[0,.655],[.083,.638],[.109,.674],[.095,.743],[.029,.747],[0,.708]],
+    [[0,.657],[.046,.611],[.184,.593],[.194,.647],[.105,.673],[.05,.69]],
+    [[.33,.579],[.495,.587],[.49,.665],[.421,.70],[.33,.695],[.302,.653]],
+    [[.842,.576],[.928,.581],[.96,.642],[.933,.682],[.845,.68],[.819,.645]]
+  ];
+  const drawOrder = [17,16,15,14,13,12,11,10,9,19,5,4,8,7,6,1,18,3,2,0];
+  const parents = [1, -1, 1, 2, 1, 4, 1, 6, 7, 1, 9, 10, 1, 12, 13, 14, 15, 16, 3, 5];
+  const neutral = playerPose({ time: 0, phase: 0, stride: 0, air: 0, lift: 0 });
+  const bonesOfNeutral = bonesOf(neutral);
+
+  function angleOf([a, b]) {
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  }
+
+  function transformPoint(point, transform) {
+    const x = point.x - transform.pivot.x;
+    const y = point.y - transform.pivot.y;
+    return pt(transform.anchor.x + transform.cos * x - transform.sin * y,
+      transform.anchor.y + transform.sin * x + transform.cos * y);
+  }
+
+  function pieceTransforms(current, reference) {
+    const bones = bonesOf(current);
+    const transforms = [];
+    function resolve(i) {
+      if (transforms[i]) return transforms[i];
+      const driver = i === 18 ? 3 : i === 19 ? 5 : i;
+      const angle = angleOf(bones[driver]) - angleOf(bonesOfNeutral[driver]);
+      const pivot = reference[i][0];
+      const parent = parents[i];
+      const anchor = parent < 0 ? pt(pivot.x + current.hip.x - neutral.hip.x,
+        pivot.y + current.hip.y - neutral.hip.y) : transformPoint(pivot, resolve(parent));
+      return transforms[i] = { pivot, anchor, angle, cos: Math.cos(angle), sin: Math.sin(angle) };
+    }
+    return reference.map((_, i) => resolve(i));
+  }
+
+  function makePieces(sprite, reference) {
+    const pieces = cutouts.map(polygon => {
+      const layer = document.createElement('canvas');
+      layer.width = sprite.width;
+      layer.height = sprite.height;
+      const brush = layer.getContext('2d');
+      brush.beginPath();
+      polygon.forEach(([x, y], i) => {
+        if (i === 0) brush.moveTo(x * layer.width, y * layer.height);
+        else brush.lineTo(x * layer.width, y * layer.height);
+      });
+      brush.closePath();
+      brush.clip();
+      brush.drawImage(sprite, 0, 0);
+      return layer;
+    });
+
+    // Les membres au fond sont en partie cachés sur le dessin. On reprend la
+    // coupe des manches et du pantalon visibles, avec la même largeur.
+    for (const [visible, hidden] of [[2, 4], [3, 5], [6, 9], [7, 10]]) {
+      const [a, b] = reference[visible];
+      const [c, d] = reference[hidden];
+      const layer = pieces[hidden];
+      // Le contexte de découpe garde son masque, donc la pièce jumelle
+      // est préparée sur un canevas séparé.
+      const twin = document.createElement('canvas');
+      twin.width = layer.width;
+      twin.height = layer.height;
+      const paint = twin.getContext('2d');
+      const span = Math.hypot(d.x - c.x, d.y - c.y) / Math.hypot(b.x - a.x, b.y - a.y);
+      paint.scale(twin.width / 75, twin.height / 150);
+      paint.translate(c.x + 48, c.y + 150);
+      paint.rotate(angleOf(reference[hidden]));
+      paint.scale(span, 1);
+      paint.rotate(-angleOf(reference[visible]));
+      paint.translate(-a.x - 48, -a.y - 150);
+      paint.filter = 'brightness(0.9)';
+      paint.drawImage(pieces[visible], 0, 0, 75, 150);
+      pieces[hidden] = twin;
+    }
+    return pieces;
+  }
+
+  function makeIllustration(image) {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1080 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const brush = canvas.getContext('2d', { willReadFrequently: true });
+    brush.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const pixels = brush.getImageData(0, 0, canvas.width, canvas.height);
+    // Détoure le fond depuis le bord, en préservant les yeux et les reflets clairs.
+    const { width, height } = canvas;
+    const background = new Uint8Array(width * height);
+    const queue = new Int32Array(background.length);
+    let front = 0, count = 0;
+    function add(pixel) {
+      if (background[pixel]) return;
+      const i = pixel * 4;
+      const bright = Math.min(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
+      if (pixels.data[i + 3] > 0 && bright < 207) return;
+      background[pixel] = 1;
+      queue[count++] = pixel;
+    }
+    for (let x = 0; x < width; x++) {
+      add(x);
+      add((height - 1) * width + x);
+    }
+    for (let y = 0; y < height; y++) {
+      add(y * width);
+      add((y + 1) * width - 1);
+    }
+    while (front < count) {
+      const pixel = queue[front++];
+      const x = pixel % width;
+      if (x > 0) add(pixel - 1);
+      if (x < width - 1) add(pixel + 1);
+      if (pixel >= width) add(pixel - width);
+      if (pixel < (height - 1) * width) add(pixel + width);
+    }
+    let left = canvas.width, top = canvas.height, right = -1, bottom = -1;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const i = 4 * (y * canvas.width + x);
+        const brightness = Math.min(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
+        if (background[i / 4]) {
+          const alpha = Math.max(0, (249 - brightness) / 150);
+          pixels.data[i + 3] *= alpha;
+          if (alpha > 0) {
+            for (let channel = 0; channel < 3; channel++) {
+              pixels.data[i + channel] = 249 + (pixels.data[i + channel] - 249) / alpha;
+            }
+          }
+        }
+        if (pixels.data[i + 3] > 160) {
+          left = Math.min(left, x); right = Math.max(right, x);
+          top = Math.min(top, y); bottom = Math.max(bottom, y);
+        }
+      }
+    }
+    if (right - left < 10 || bottom - top < 10) throw new Error('Personnage introuvable');
+    brush.putImageData(pixels, 0, 0);
+    const sprite = document.createElement('canvas');
+    sprite.width = right - left + 5;
+    sprite.height = bottom - top + 5;
+    sprite.getContext('2d').drawImage(canvas, 2 - left, 2 - top);
+    const reference = sourceBones();
+    for (const [parent, end] of [[3, pt(-18, -51)], [5, pt(20, -51)]]) {
+      reference.push([reference[parent][1], end]);
+    }
+    return { sprite, reference, pieces: makePieces(sprite, reference) };
+  }
+
+  function drawIllustration(ctx, { sprite, reference, pieces }, current, artMotion) {
+    if (artMotion < 1) {
+      ctx.save();
+      ctx.globalAlpha = 1 - artMotion;
+      ctx.drawImage(sprite, -48, -150, 75, 150);
+      ctx.restore();
+    }
+    if (artMotion === 0) return;
+    ctx.save();
+    ctx.globalAlpha = artMotion;
+    const transforms = pieceTransforms(current, reference);
+    for (const i of drawOrder) {
+      const {anchor, pivot, angle} = transforms[i];
+      ctx.save();
+      ctx.translate(anchor.x, anchor.y);
+      ctx.rotate(angle);
+      ctx.drawImage(pieces[i], -48 - pivot.x, -150 - pivot.y, 75, 150);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  let illustration = null;
+  const artwork = new Image();
+  artwork.addEventListener('load', () => {
+    try {
+      illustration = makeIllustration(artwork);
+    } catch (error) {
+      console.warn('Illustration du singe indisponible, dessin de secours utilisé.', error);
+    }
+  }, { once: true });
+  artwork.src = 'assets/player/singe.png';
+
   return function drawPlayer(ctx, p) {
-    if (!grains.has(ctx)) grains.set(ctx, createGrain(ctx));
     const current = playerPose(p.animation);
     const [far, near] = current.limbs;
-    const scale = p.h / 149;
+    const scale = p.h / (illustration ? 150 : 149);
 
     ctx.save();
     // Le repère suit le centre de la boîte de collision, avec les pieds au sol.
@@ -303,13 +528,19 @@ const drawPlayer = (() => {
     ctx.scale(p.facing * scale, scale);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    drawTail(ctx, current.tail);
-    drawLeg(ctx, far, true);
-    drawArm(ctx, far, true);
-    drawLeg(ctx, near, false);
-    drawTorso(ctx, current);
-    drawArm(ctx, near, false);
-    drawHead(ctx, current);
+    if (illustration) {
+      const motion = Math.min(1, Math.max(p.animation.stride, p.animation.air) * 3);
+      drawIllustration(ctx, illustration, current, motion < 0.025 ? 0 : motion);
+    } else {
+      if (!grains.has(ctx)) grains.set(ctx, createGrain(ctx));
+      drawTail(ctx, current.tail);
+      drawLeg(ctx, far, true);
+      drawArm(ctx, far, true);
+      drawLeg(ctx, near, false);
+      drawTorso(ctx, current);
+      drawArm(ctx, near, false);
+      drawHead(ctx, current);
+    }
     ctx.restore();
   };
 })();

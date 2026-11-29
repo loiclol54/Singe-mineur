@@ -7,7 +7,7 @@ Dans le dossier du projet : `python3 -m http.server`, puis ouvrir http://localho
 Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 
 ## Fait
-- **Singe jouable articulé** : le dessin Canvas du prototype (casque rouille, veste bleu-gris, queue recourbée) remplace le rectangle. Les poses suivent le repos, la marche, le saut, la chute et le mode test. Les membres des deux côtés ont la même épaisseur et les pieds sont alignés sur la boîte de collision de 36 × 54 px.
+- **Singe jouable articulé** : l’illustration originale de Loïc (`assets/player/singe.png`) s’affiche en entier au repos, avec le fond détouré. En marche, au saut, à la chute et en mode vol, 20 pièces pivotent autour des articulations. Les manches et le pantalon sont symétriques en épaisseur. La boîte de collision reste de 36 × 54 px.
 - Règles de travail (`AGENTS.md`, `CLAUDE.md`), conception (`docs/jeu.md`), `.gitignore`
 - v1 : page + canvas 960×540, boucle à pas fixe, clavier + manette, déplacement, saut (hauteur variable, coyote time, buffer), gravité, collisions, caméra douce bornée à la salle
 - Salle 1 : dessinée à la main par Loïc (`docs/salles/salle1.jpg`), convertie par `outils/dessin_vers_salle.py` en `src/salle1.js` (3360×3290 px : grande chambre, puits, gros bloc, couloir). Échelle : singe = 54 px
@@ -24,7 +24,7 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - Testé sur l'appareil de Loïc (GitHub Pages) : la v1 fonctionne
 
 ## Testé
-- Singe articulé (Chromium) : marche dans les deux sens, orientation, saut, atterrissage et mode vol au clavier, déplacement et saut avec une manette simulée. Aucune erreur JavaScript ni ressource introuvable pendant l’essai.
+- Illustration originale (Chromium) : vérification visuelle du repos, de la marche, du saut et du vol. Essais au clavier dans les deux sens et avec une manette simulée. Aucune erreur JavaScript ni ressource introuvable pendant l’essai.
 - Clavier (Playwright, Chromium) : marche sur tout le sol dans les deux sens, rendu du départ, du gros bloc, du puits et du haut, aucune erreur console
 - Mode test : vol au clavier (reste dans la salle, retombe en le quittant) et à la manette simulée (Options + stick)
 - Décor : sans image (couleurs de remplacement) puis avec les 9 vraies images : aucune erreur de console, aucun 404, aucun pixel vert résiduel, parallaxe du fond mesurée à 8 %, raccords de la roche mesurés (écart des bords opposés 3,1 → 2,2, contre 1,9 entre pixels voisins). Captures vérifiées : départ, chambre, wagonnet, puits, gros bloc
