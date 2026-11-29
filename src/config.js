@@ -40,6 +40,10 @@ const CONFIG = {
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)
+  COUCHE_OUVERTURE_FONDU: 110, // à l'embouchure du puits : le dessin des couches plafond n'apparaît que sur ce nombre de px sous la ligne du plafond (0 = coupé)
+  COUCHE_OUVERTURE_X0: 1550,   // zone de l'embouchure du puits (abscisses de la salle) : début
+  COUCHE_OUVERTURE_X1: 2250,   // fin
+  COUCHE_OUVERTURE_RACCORD: 120, // largeur (px) du raccord progressif de chaque côté de la zone
   COUCHE_FONDU_PLAFOND: 260, // longueur (px) du fondu au-dessus du plafond des couches de profondeur (visible à l'embouchure du puits ; 0 = ancien rendu)
   PUITS_TRANSITION: 1,     // opacité de la transition peinte à l'embouchure du puits (0 = coupée)
   PUITS_TRANSITION_LARGEUR: 1000, // largeur (px) de l'image de transition ; sa hauteur suit les proportions

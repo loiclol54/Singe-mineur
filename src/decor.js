@@ -457,7 +457,7 @@ const Decor = (() => {
   ];
 
   // Image d'une bande : mise à l'échelle de la couche, teintée (puis voilée de brume) UNE SEULE FOIS (mise en cache).
-  function fabriquerBande(couche, nomImage, type) {
+  function fabriquerBande(couche, nomImage, type, douce) {
     const img = images[nomImage];
     if (!img) return null;
     const s = couche.echelle, w = Math.round(img.width * s), h = Math.round(img.height * s);
@@ -476,6 +476,14 @@ const Decor = (() => {
       d.addColorStop(0, 'rgba(0, 0, 0, 0)'); d.addColorStop(0.3, 'rgba(0, 0, 0, 0.05)'); d.addColorStop(0.65, 'rgba(0, 0, 0, 0.4)'); d.addColorStop(1, 'rgba(0, 0, 0, 1)');   // départ très doux (pas de bord visible)
       g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; g.fillStyle = d; g.fillRect(0, 0, w, h);
     }
+    // Version « douce » (embouchure du puits) : le dessin n'apparaît que très progressivement sous la ligne du plafond, sur
+    // COUCHE_OUVERTURE_FONDU px (pas de ligne droite visible : le fond du puits reprend le dessus). Tout ce qui est au-dessus de la ligne disparaît.
+    if (douce && type === 'plafond' && CONFIG.COUCHE_OUVERTURE_FONDU > 0) {
+      const ancre = Math.round(EXTRUSION_COUCHE * s);
+      const d = g.createLinearGradient(0, ancre, 0, ancre + CONFIG.COUCHE_OUVERTURE_FONDU * s);
+      d.addColorStop(0, 'rgba(0, 0, 0, 0)'); d.addColorStop(0.3, 'rgba(0, 0, 0, 0.05)'); d.addColorStop(0.65, 'rgba(0, 0, 0, 0.4)'); d.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; g.fillStyle = d; g.fillRect(0, 0, w, h);
+    }
     return { cv, w, h, ext: Math.round(EXTRUSION_COUCHE * s) };
   }
 
@@ -490,6 +498,12 @@ const Decor = (() => {
       let t = tuiles[cle];
       if (t === undefined) t = tuiles[cle] = fabriquerBande(couche, b.image, b.type);   // null tant que l'image n'est pas chargée
       if (!t) continue;
+      let t2 = null;                                                   // version douce (embouchure du puits), plafond seulement
+      if (b.type === 'plafond' && CONFIG.COUCHE_OUVERTURE_FONDU > 0) {
+        const cle2 = cle + '|douce|' + CONFIG.COUCHE_OUVERTURE_FONDU;
+        t2 = tuiles[cle2];
+        if (t2 === undefined) t2 = tuiles[cle2] = fabriquerBande(couche, b.image, b.type, true);
+      }
       // caméra de référence : joueur posé sur le sol (ou sous le plafond), bornée aux limites de la salle. À cet endroit la
       // ligne d'ancrage coïncide exactement avec le sol ou le plafond réel ; ailleurs la couche se décale selon sa parallaxe.
       const rcx = borne((b.x0 + b.x1) / 2 - CONFIG.W / 2, 0, room.width - CONFIG.W);
@@ -532,6 +546,24 @@ const Decor = (() => {
         let alpha = opacite * present;                                // fondu aux extrémités qui ne finissent pas contre un mur
         if (fg) alpha *= borne((milieu - ax) / FONDU_EXTREMITE, 0, 1);
         if (fd) alpha *= borne((bx - milieu) / FONDU_EXTREMITE, 0, 1);
+        if (t2) {                                                     // zone de l'embouchure du puits : version douce, raccord progressif
+          const R = CONFIG.COUCHE_OUVERTURE_RACCORD, wx = rx + milieu;
+          const m = borne((wx - (CONFIG.COUCHE_OUVERTURE_X0 - R)) / R, 0, 1) * borne(((CONFIG.COUCHE_OUVERTURE_X1 + R) - wx) / R, 0, 1);
+          if (m > 0 && alpha > 0.004) {
+            vider(a);
+            for (const [sp, k] of [[t, 1 - m], [t2, m]]) {            // mélange des deux versions, tranche par tranche
+              if (k <= 0.004) continue;
+              ctx.globalAlpha = alpha * k;
+              let su = (a - ax) % sp.w, reste = l, dx = a;
+              while (reste > 0) {
+                const n = Math.min(reste, sp.w - su);
+                ctx.drawImage(sp.cv, su, sy0, n, hh, rx + dx, dy, n, hh);
+                reste -= n; dx += n; su = 0;
+              }
+            }
+            continue;
+          }
+        }
         if (alpha <= 0.004) { vider(a); continue; }
         if (debut >= 0 && Math.abs(alpha - alphaCourant) > 1e-9) vider(a);
         if (debut < 0) { debut = a; alphaCourant = alpha; }
