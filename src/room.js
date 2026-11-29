@@ -69,17 +69,35 @@ function ombrePlateforme(g, trace) {                        // ombre douce posé
   g.restore();
 }
 
-function fabriquerDalle(p, graine, bois) {
+// Bande de l'image plateforme.png répétée sur `len` px, épaisseur `ep` ; une copie sur deux est retournée (pas de coupure visible).
+// vertical = vrai : la bande est tournée (pilier). Le dessin est coupé exactement à la longueur voulue.
+function bandeImage(g, img, x, y, len, ep, vertical, decalage) {
+  const k = ep / img.height, pas = img.width * k;
+  g.save();
+  if (vertical) g.transform(0, 1, 1, 0, x, y); else g.translate(x, y);   // vertical : (u, v) -> (x + v, y + u)
+  g.beginPath(); g.rect(0, 0, len, ep); g.clip();
+  let i = 0;
+  for (let u = -decalage; u < len; u += pas, i++) {
+    g.save();
+    if (i % 2) { g.translate(u + pas, 0); g.scale(-1, 1); } else g.translate(u, 0);
+    g.drawImage(img, 0, 0, pas, ep);
+    g.restore();
+  }
+  g.restore();
+}
+
+function fabriquerDalle(p, graine, bois, img) {
   const alea = aleaPlateforme(graine);
+  const T = img ? 30 : p.h;                                  // épaisseur dessinée (l'image est un peu plus épaisse que la collision de 20 px)
   const chaine = p.chaines && CONFIG.PLATEFORME_CHAINES > 0 ? Math.round(44 * CONFIG.PLATEFORME_CHAINES) : 0;
-  return spritePlateforme(p.x - 4, p.y - 12, p.w + 8, p.h + 30 + chaine, g => {
-    const trace = () => cheminTremble(g, p.x, p.y, p.w, p.h, aleaPlateforme(graine + 1), 1);
+  return spritePlateforme(p.x - 4, p.y - 12, p.w + 8, T + 30 + chaine, g => {
+    const trace = () => cheminTremble(g, p.x, p.y, p.w, T, aleaPlateforme(graine + 1), 1);
     ombrePlateforme(g, trace);
     // chaînes qui pendent sous la dalle (derrière le bois)
     if (chaine) {
       for (const f of p.chaines) {
         const cx = p.x + f * p.w;
-        for (let y = p.y + p.h - 2, k = 0; y < p.y + p.h + chaine; y += 7, k++) {
+        for (let y = p.y + T - 2, k = 0; y < p.y + T + chaine; y += 7, k++) {
           g.lineWidth = 2; g.strokeStyle = '#25252a'; g.beginPath();
           g.ellipse(cx, y + 4, k % 2 ? 1.6 : 3, 4.5, 0, 0, 7); g.stroke();
           g.lineWidth = 0.8; g.strokeStyle = 'rgba(190, 190, 200, 0.45)'; g.beginPath();
@@ -87,7 +105,12 @@ function fabriquerDalle(p, graine, bois) {
         }
       }
     }
-    // planches
+    if (img) {                                              // image peinte (bois des étais, plus sombre) : rivets, mousse et contour sont dans l'image
+      bandeImage(g, img, p.x, p.y, p.w, T, false, alea() * img.width * (T / img.height));
+      g.fillStyle = '#1d130c'; g.fillRect(p.x, p.y + 1, 3, T - 2); g.fillRect(p.x + p.w - 3, p.y + 1, 3, T - 2);   // bouts de la dalle
+      return;
+    }
+    // planches (repli sans l'image)
     trace(); g.fillStyle = remplirBois(g, bois, 90, '#6b5236'); g.fill();
     g.save(); trace(); g.clip();
     g.fillStyle = 'rgba(70, 40, 18, 0.30)'; g.fillRect(p.x, p.y, p.w, p.h);                 // teinte brune
@@ -116,7 +139,7 @@ function fabriquerDalle(p, graine, bois) {
   });
 }
 
-function fabriquerPilier(p, graine, bois) {
+function fabriquerPilier(p, graine, bois, img) {
   const alea = aleaPlateforme(graine);
   const jambe = p.jambe || 0, L = Math.min(52, p.h * 0.6);
   const bx = jambe < 0 ? p.x - L : p.x, bw = p.w + (jambe ? L : 0);
@@ -126,11 +149,16 @@ function fabriquerPilier(p, graine, bois) {
       const trace = () => { g.beginPath(); g.moveTo(ex, p.y + L); g.lineTo(ex, p.y + L - e); g.lineTo(fx - jambe * 2, p.y); g.lineTo(fx, p.y); g.lineTo(fx, p.y + 1); g.closePath(); };
       ombrePlateforme(g, trace);
       trace(); g.fillStyle = remplirBois(g, bois, 45 * jambe, '#5a4030'); g.fill();
-      g.fillStyle = 'rgba(60, 35, 15, 0.3)'; g.fill();
+      g.fillStyle = img ? 'rgba(20, 10, 5, 0.5)' : 'rgba(60, 35, 15, 0.3)'; g.fill();
       g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2b1d11'; g.stroke();
     }
     const trace = () => cheminTremble(g, p.x, p.y, p.w, p.h, aleaPlateforme(graine + 1), 1);
     ombrePlateforme(g, trace);
+    if (img) {                                              // pilier dans la même image que les dalles
+      bandeImage(g, img, p.x, p.y, p.h, p.w, true, 0);
+      g.fillStyle = 'rgba(0, 0, 0, 0.18)'; g.fillRect(p.x, p.y, p.w, p.h);
+      return;
+    }
     trace(); g.fillStyle = remplirBois(g, bois, 0, '#5a4030'); g.fill();
     g.save(); trace(); g.clip();
     g.fillStyle = 'rgba(60, 35, 15, 0.32)'; g.fillRect(p.x, p.y, p.w, p.h);
@@ -149,14 +177,16 @@ function fabriquerPilier(p, graine, bois) {
   });
 }
 
+// Appelée par src/main.js APRÈS les objets du décor : les plateformes sont un plan devant le décor (étais, caisses, lanternes), derrière le singe.
 function dessinerPlateformes(ctx, room) {
   if (!(CONFIG.PLATEFORME_OPACITE > 0)) return;
   const cible = SPRITES_PLATEFORMES, bois = (Decor.images || {})['bois_planches.png'] || null;
-  const cle = [bois ? 1 : 0, CONFIG.PLATEFORME_OMBRE, CONFIG.PLATEFORME_MOUSSE, CONFIG.PLATEFORME_CHAINES].join('|');
+  const img = (Decor.images || {})['plateforme.png'] || null;
+  const cle = [bois ? 1 : 0, img ? 1 : 0, CONFIG.PLATEFORME_OMBRE, CONFIG.PLATEFORME_MOUSSE, CONFIG.PLATEFORME_CHAINES].join('|');
   if (cible.cle !== cle) {                                   // préparés une seule fois (refaits si la texture arrive ou si un réglage change)
     cible.cle = cle;
-    cible.piliers = PILIERS.map((p, i) => fabriquerPilier(p, 100 + i, bois));
-    cible.dalles = PLATEFORMES.map((p, i) => fabriquerDalle(p, 200 + i, bois));
+    cible.piliers = PILIERS.map((p, i) => fabriquerPilier(p, 100 + i, bois, img));
+    cible.dalles = PLATEFORMES.map((p, i) => fabriquerDalle(p, 200 + i, bois, img));
   }
   ctx.save();
   ctx.clip(room.chemin, 'evenodd');
@@ -181,7 +211,6 @@ function drawRoom(ctx, room, cam) {
   ctx.clip(room.chemin, 'evenodd');
   Decor.dessinerFond(ctx, cam, room);
   ctx.restore();
-  dessinerPlateformes(ctx, room);
   // contour de la grotte
   ctx.strokeStyle = '#3d2d1c'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
   ctx.stroke(room.chemin);

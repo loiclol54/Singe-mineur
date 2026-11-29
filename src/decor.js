@@ -41,6 +41,7 @@ const Decor = (() => {
 
   charger('fond_mur.png', false);
   charger('bois_planches.png', false);
+  charger('plateforme.png', false);
   for (const nom of ['couche_lointaine_sol', 'couche_lointaine_plafond', 'couche_moyenne_sol', 'couche_moyenne_plafond']) charger(nom + '.png', false);
   charger('roche.png', false);
   charger('bord_roche.png', false);

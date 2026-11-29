@@ -28,6 +28,7 @@ function draw() {
   Decor.dessinerBords(ctx, cam, ROOM);
   Ambiance.ombreContour(ctx, ROOM);
   Decor.dessinerObjets(ctx, cam);
+  dessinerPlateformes(ctx, ROOM);          // plan devant le décor, derrière le singe
   SingeLisibilite.preparer(player);
   SingeLisibilite.dessinerMonde(ctx);
   ctx.restore();
