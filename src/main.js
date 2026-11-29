@@ -28,8 +28,8 @@ function draw() {
   Decor.dessinerPuits(ctx, cam, ROOM);     // arrière-plan du puits (cadres, chaînes, profondeur)
   Decor.dessinerBords(ctx, cam, ROOM);
   Ambiance.ombreContour(ctx, ROOM);
-  Decor.dessinerObjets(ctx, cam);
-  dessinerPlateformes(ctx, ROOM);          // plan devant le décor, derrière le singe
+  Decor.dessinerObjets(ctx, cam, ROOM);
+  if (ROOM.decorMine) dessinerPlateformes(ctx, ROOM);   // plan devant le décor, derrière le singe
   SingeLisibilite.preparer(player);
   SingeLisibilite.dessinerMonde(ctx);
   ctx.restore();

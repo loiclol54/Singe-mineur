@@ -3,15 +3,16 @@
 Dernière mise à jour : 2026-11-29
 
 ## Passation (à mettre à jour à chaque fin de tour)
-- Dernier agent : Claude Code (salle 1 validée par Loïc ; poutres du puits dans le style du boisage)
-- En cours / à moitié fait : rien, tout est commité et poussé sur `claude/gifted-mayer-m2sa9a`. `main` n'est PAS à jour : le zoom, les plateformes, les rails, le puits et le fondu de l'embouchure sont seulement sur la branche de travail (Loïc décide quand fusionner dans `main`). À vérifier par Loïc sur téléphone : la fluidité (mesures dans un navigateur sans carte graphique : 22 à 40 images/s selon le moment, sans coût mesurable pour les derniers ajouts) et l'aspect des 2 poutres superposées à l'embouchure du puits
-- Prochain pas conseillé (au choix de Loïc) : **salle 2 reliée à la salle 1** (Loïc dessine le contour, conversion avec `outils/dessin_vers_salle.py`, passage par les sorties : haut du puits, gauche au sol, couloir de droite) et **double saut** (donne un rôle au puits). Petites retouches de la salle 1 possibles plus tard : voir « À faire »
+- Dernier agent : Claude Code (salle 2, étape 1/3 : contour converti et salle visitable seule)
+- En cours / à moitié fait : rien. `main` était à jour avant ce tour (fusion faite par fast-forward) ; les commits de la salle 2 sont sur la branche de travail seulement
+- Prochain pas : **salle 2, étape 2/3** = passage salle 1 (couloir de droite) ↔ salle 2 (entrée gauche), puis **étape 3/3** = décor mine → forêt (dégradé le long de la salle ; réutiliser roche, bois, étais, lanternes ; ajouter racines, mousse, fougères, champignons lumineux = images à faire créer par ChatGPT ; la forêt reste dans une grotte). Ensuite : double saut
 
 ## Lancer le jeu
 Dans le dossier du projet : `python3 -m http.server`, puis ouvrir http://localhost:8000 dans le navigateur.
 Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 
 ## Fait
+- **Salle 2 (étape 1/3)** : petite salle de transition mine → forêt, dessinée par Loïc (`docs/salles/salle2_original.jpg`). Photo préparée à part (redressée selon l'EXIF, bande noire rognée, flèches effacées, 4 bouts de trait prolongés jusqu'au bord pour créer les sorties, rognée en x 100 à 1760) → `docs/salles/salle2.jpg`, puis `python3 outils/dessin_vers_salle.py docs/salles/salle2.jpg src/salle2.js 200 310 50 SALLE2` (singe virtuel de 50 px de photo = échelle 1,08 px de jeu par px de photo) → `src/salle2.js` (FICHIER GÉNÉRÉ, ne pas modifier à la main). Salle de **1790 × 520 px**, entrée gauche de 130 px de haut (y 220 à 350), sortie droite de 90 px (y 350 à 440), départ (197, 285), sans relief ondulé (`ajouter_relief.py` non lancé). Visite seule : `http://localhost:8000/?salle=2` (sans le paramètre, la salle 1 est inchangée). `ROOM` (`src/room.js`) choisit la salle selon l'adresse et porte `decorMine` (vrai pour la salle 1) ; sans lui, puits, objets de `DECOR` (rails, caisses, étais…) et plateformes ne sont pas dessinés (`src/main.js`, `dessinerPuits` et `dessinerObjets` de `src/decor.js`). Le décor générique (mur de fond, boisage, bords de roche, ombre, lumière) s'affiche déjà dans la salle 2. Les lectures de `SALLE1.outline` dans `src/decor.js` (rails, puits) n'ont pas été changées : elles ne servent qu'à la salle 1
 - **Singe jouable articulé** : l’illustration originale de Loïc (`assets/player/singe.png`) s’affiche en entier au repos, avec le fond détouré. En marche, au saut, à la chute et en mode vol, 20 pièces pivotent autour des articulations. Les manches et le pantalon sont symétriques en épaisseur. La boîte de collision reste de 36 × 54 px.
 - Règles de travail (`AGENTS.md`, `CLAUDE.md`), conception (`docs/jeu.md`), `.gitignore`
 - v1 : page + canvas 960×540, boucle à pas fixe, clavier + manette, déplacement, saut (hauteur variable, coyote time, buffer), gravité, collisions, caméra douce bornée à la salle
@@ -97,7 +98,9 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - [ ] Zones sombres (puits, près du gros bloc) : peu de lumière loin des lanternes ; ajuster `OBSCURITE` ou ajouter des lanternes si besoin
 - [x] ~~Plateformes de la salle 1~~ (faites et décorées) ; **salle 1 validée par Loïc**
 - [ ] Loïc : dessiner les salles suivantes (contours)
-- [ ] Salles reliées entre elles (passage par les sorties)
+- [ ] Salles reliées entre elles (passage par les sorties) : étape 2/3 de la salle 2 (couloir de droite de la salle 1 ↔ entrée gauche de la salle 2)
+- [ ] Salle 2, étape 3/3 : décor mine → forêt (voir « Passation »)
+- [ ] Salle 2 : l'entrée (130 px) est plus haute que le couloir de la salle 1 (60 px) : à raccorder proprement à l'étape 2
 - [ ] Boutons tactiles pour le téléphone (si souhaité)
 - [ ] Première capacité : double saut
 - [ ] Feuille de route de l'ambiance (inspirée de Hollow Knight / Silksong, voir `docs/jeu.md`), dans l'ordre :

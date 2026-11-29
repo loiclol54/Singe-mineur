@@ -766,7 +766,8 @@ const Decor = (() => {
   }
 
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.
-  function dessinerObjets(ctx, cam) {
+  function dessinerObjets(ctx, cam, room) {
+    if (room && !room.decorMine) return;   // les objets de DECOR sont placés pour la salle 1
     for (const o of DECOR) {
       const r = rectObjet(o);
       const img = images[o.image];
@@ -980,7 +981,7 @@ const Decor = (() => {
   // À appeler dans le repère du monde, juste après drawRoom (avant les bords de roche, les objets, les plateformes et le singe).
   function dessinerPuits(ctx, cam, room) {
     const Z = ZONE_PUITS;
-    if (!room.chemin || typeof SALLE1 === 'undefined' || !SALLE1.outline) return;
+    if (!room.decorMine || !room.chemin || typeof SALLE1 === 'undefined' || !SALLE1.outline) return;
     if (cam.x > Z.x1 || cam.x + CONFIG.W < Z.x0 || cam.y > Z.y1 || cam.y + CONFIG.H < Z.y0) return;
     const img = images['plateforme.png'] || null;
     const cle = (img ? 1 : 0) + '|' + CONFIG.PUITS_CADRES;

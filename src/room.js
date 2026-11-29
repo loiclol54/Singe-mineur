@@ -1,13 +1,18 @@
 // La salle : contour généré depuis le dessin (src/salle1.js). Pas de plateformes pour l'instant.
 
+// Salle affichée : la salle 1 par défaut, la salle 2 (visite seule) avec http://localhost:8000/?salle=2
+const NUMERO_SALLE = new URLSearchParams(location.search).get('salle') === '2' ? 2 : 1;
+
 const ROOM = (() => {
-  const w = SALLE1.width, h = SALLE1.height, m = 200;
+  const S = NUMERO_SALLE === 2 ? SALLE2 : SALLE1;
+  const w = S.width, h = S.height, m = 200;
   return {
-    width: w, height: h, spawn: SALLE1.spawn,
-    outline: SALLE1.outline, exits: SALLE1.exits,
+    width: w, height: h, spawn: S.spawn,
+    outline: S.outline, exits: S.exits,
+    decorMine: NUMERO_SALLE === 1,   // puits, rails, caisses, plateformes : décor propre à la salle 1
     solids: [].concat(
-      SALLE1.solids,
-      PLATEFORMES,          // escalier de plateformes (src/plateformes.js)
+      S.solids,
+      NUMERO_SALLE === 1 ? PLATEFORMES : [],   // escalier de plateformes de la salle 1 (src/plateformes.js)
       // murs invisibles autour de la salle (les sorties mènent à d'autres salles, pas encore faites)
       [{ x: -m, y: -m, w: m, h: h + 2 * m }, { x: w, y: -m, w: m, h: h + 2 * m },
        { x: -m, y: -m, w: w + 2 * m, h: m }, { x: -m, y: h, w: w + 2 * m, h: m }]
