@@ -6,7 +6,10 @@ const cam = createCamera();
 updateCamera(cam, player, ROOM, true);
 
 let modeTest = false;
-let fondu = 0;   // temps restant du fondu noir après un changement de salle (secondes)
+// Passage entre deux salles : null (aucun) ou { phase: 'sortant' | 'noir' | 'entrant', t, lien, sortie }.
+// Pendant 'sortant' et 'noir', le singe ne répond plus aux commandes ; il les retrouve dès que l'écran s'éclaircit.
+let passage = null;
+const COMMANDES_NEUTRES = { x: 0, y: 0, jumpHeld: false, jumpPressed: false, testPressed: false, gamepad: false };
 
 // Le singe touche le bord de la salle dans une sortie reliée ET pousse vers l'extérieur : on change de salle.
 // (Le mur invisible remet vx à 0 : le sens se lit donc sur la touche de direction.)
@@ -19,25 +22,43 @@ function verifierSortie() {
     if (milieu < e.debut || milieu > e.fin) continue;
     const touche = e.cote === 'droite' ? player.x + player.w >= ROOM.width - 1 && Input.state.x > 0
                  : e.cote === 'gauche' ? player.x <= 1 && Input.state.x < 0 : false;
-    if (touche && changerSalle(player, lien, e)) {
-      fondu = CONFIG.SORTIE_FONDU;
-      updateCamera(cam, player, ROOM, true);   // caméra recalée d'un coup
-      return;
-    }
+    if (touche) { passage = { phase: 'sortant', t: 0, lien, sortie: e }; return; }   // un seul déclenchement par passage
   }
+}
+
+// Fait avancer le passage d'un pas ; le changement de salle se fait à l'écran noir. Une durée à 0 supprime sa phase.
+function avancerPassage() {
+  const P = passage;
+  P.t += CONFIG.DT;
+  if (P.phase === 'sortant' && P.t >= CONFIG.FONDU_SORTANT) {
+    changerSalle(player, P.lien, P.sortie);
+    updateCamera(cam, player, ROOM, true);   // caméra recalée d'un coup
+    P.phase = 'noir'; P.t = 0;
+  }
+  if (P.phase === 'noir' && P.t >= CONFIG.PAUSE_NOIRE) { P.phase = 'entrant'; P.t = 0; }
+  if (P.phase === 'entrant' && P.t >= CONFIG.FONDU_ENTRANT) passage = null;
+}
+
+// Opacité du noir à l'écran (0 = rien, 1 = tout noir)
+function opaciteNoir() {
+  if (!passage) return 0;
+  if (passage.phase === 'sortant') return CONFIG.FONDU_SORTANT > 0 ? passage.t / CONFIG.FONDU_SORTANT : 1;
+  if (passage.phase === 'noir') return 1;
+  return CONFIG.FONDU_ENTRANT > 0 ? 1 - passage.t / CONFIG.FONDU_ENTRANT : 0;
 }
 
 function step() {
   Input.update();
-  if (Input.state.testPressed) { modeTest = !modeTest; player.vx = player.vy = 0; }
-  if (modeTest) updatePlayerFly(player, Input.state, ROOM);
-  else updatePlayer(player, Input.state, ROOM);
+  const gele = passage && passage.phase !== 'entrant';   // singe immobile pendant l'assombrissement et à l'écran noir
+  const commandes = gele ? COMMANDES_NEUTRES : Input.state;
+  if (commandes.testPressed) { modeTest = !modeTest; player.vx = player.vy = 0; }
+  if (modeTest) updatePlayerFly(player, commandes, ROOM);
+  else updatePlayer(player, commandes, ROOM);
   if (player.y > ROOM.height + 200) { // sécurité : tombé hors de la salle
     Object.assign(player, createPlayer(ROOM.spawn));
   }
-  verifierSortie();
+  if (passage) avancerPassage(); else verifierSortie();
   updateCamera(cam, player, ROOM, false);
-  if (fondu > 0) fondu = Math.max(0, fondu - CONFIG.DT);
 }
 
 function draw() {
@@ -61,8 +82,9 @@ function draw() {
   Ambiance.faisceaux(ctx, cam, ROOM);
   Ambiance.vignette(ctx);
   ctx.restore();                           // fin du zoom : le texte de debug garde sa taille à l'écran
-  if (fondu > 0 && CONFIG.SORTIE_FONDU > 0) {   // fondu noir à l'arrivée dans une salle
-    ctx.fillStyle = 'rgba(0, 0, 0, ' + (fondu / CONFIG.SORTIE_FONDU) + ')';
+  const noir = opaciteNoir();   // fondu noir du changement de salle
+  if (noir > 0) {
+    ctx.fillStyle = 'rgba(0, 0, 0, ' + noir + ')';
     ctx.fillRect(0, 0, CONFIG.ECRAN_W, CONFIG.ECRAN_H);
   }
   ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
@@ -84,4 +106,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { player, cam, get ROOM() { return ROOM; }, step, changerSalle }; // pour les tests
+window.__game = { player, cam, get ROOM() { return ROOM; }, get passage() { return passage; }, step, changerSalle }; // pour les tests

@@ -86,6 +86,8 @@ const CONFIG = {
   BRAISES: 12,             // nombre de braises
   FAISCEAUX: 0.12,         // intensité des faisceaux de lumière
   BALANCEMENT: 3,          // balancement des lanternes (degrés ; chaque lanterne a le sien dans DECOR)
-  SORTIE_FONDU: 0.3,       // fondu noir à l'arrivée dans une autre salle (secondes ; 0 = pas de fondu)
+  FONDU_SORTANT: 0.35,     // changement de salle : durée de l'assombrissement (secondes ; 0 = pas de cette phase)
+  PAUSE_NOIRE: 0.15,       // changement de salle : pause à l'écran noir (secondes)
+  FONDU_ENTRANT: 0.5,      // changement de salle : durée de l'éclaircissement (secondes)
   ENTREE_RETRAIT: 40       // distance (px) entre le bord de la salle et le singe à son arrivée
 };

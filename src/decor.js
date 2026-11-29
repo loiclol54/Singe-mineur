@@ -57,6 +57,7 @@ const Decor = (() => {
   // Le contour est orienté avec la grotte à droite de la direction de marche ; la rotation retourne donc
   // automatiquement la bande au plafond et la tourne sur les murs.
   let segments = null;          // précalcul : un segment par couple de points consécutifs du contour
+  let segmentsSalle = null;     // salle pour laquelle `segments` a été calculé (refait quand la salle change)
   let bandeCv = null, bandeProf = 0;   // bande remise à la bonne taille une fois pour toutes (dessin 1:1)
 
   // Les segments consécutifs presque alignés sont regroupés en une seule tranche (moins d'appels de dessin) :
@@ -116,7 +117,7 @@ const Decor = (() => {
   function dessinerBords(ctx, cam, room) {
     const img = images['bord_roche.png'];
     if (!img || !CONFIG.BORD_OPACITE || !room.outline || !room.outline[0]) return;   // sans l'image : rien
-    if (!segments) preparerSegments(room);
+    if (!segments || segmentsSalle !== room) { preparerSegments(room); segmentsSalle = room; }
     preparerBande(img);
     const W = bandeCv.width, H = bandeCv.height, dy = -CONFIG.BORD_DECALAGE;
     const marge = H + 20, g0x = cam.x - marge, g1x = cam.x + CONFIG.W + marge, g0y = cam.y - marge, g1y = cam.y + CONFIG.H + marge;
