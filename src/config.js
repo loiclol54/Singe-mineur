@@ -45,6 +45,12 @@ const CONFIG = {
   SINGE_LISERE_FLOU: 0,    // liseré DOUX : flou en px (0 = coupé ; essayer 6 à 9)
   SINGE_LISERE_COULEUR: 'rgba(255, 214, 150, 0.6)',   // couleur des liserés
   SINGE_AUTOECLAIRAGE: 0,  // opacité de la copie du singe redessinée par-dessus l'obscurité (0 = coupé ; presque sans effet tant que le dessin du singe est sombre)
+  LAMPE_FRONTALE: 1,       // lampe frontale du singe : 1 = activée, 0 = coupée
+  LAMPE_PORTEE: 240,       // portée du cône de lumière (px) ; 0 coupe le cône
+  LAMPE_ANGLE: 26,         // ouverture du cône (degrés) ; 0 coupe le cône
+  LAMPE_INCLINAISON: 8,    // le cône penche vers le bas de ce nombre de degrés
+  LAMPE_COULEUR: '255, 214, 150',   // couleur de la lampe (rouge, vert, bleu)
+  LAMPE_VACILLE: 0.05,     // vacillement de la portée et de l'intensité (0 = lumière fixe)
   OBSCURITE: 0.85,         // 0 = tout est éclairé, 1 = noir complet
   LUMIERE_SINGE: 260,      // rayon de lumière autour du singe (px)
   LUMIERE_LANTERNE: 300,   // rayon de lumière autour d'une lanterne (px)

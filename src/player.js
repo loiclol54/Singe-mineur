@@ -530,7 +530,7 @@ const drawPlayer = (() => {
   }, { once: true });
   artwork.src = 'assets/player/singe.png';
 
-  return function drawPlayer(ctx, p) {
+  const drawPlayer = function drawPlayer(ctx, p) {
     const current = playerPose(p.animation);
     const [far, near] = current.limbs;
     const scale = p.h / (illustration ? 150 : 149);
@@ -556,4 +556,23 @@ const drawPlayer = (() => {
     }
     ctx.restore();
   };
+
+  // Point d'attache de la lampe frontale : le devant du casque, en coordonnées du monde, avec le sens du regard (1 = droite).
+  // Suit la pose (marche, saut, vol) comme le dessin ; ne modifie rien.
+  const LAMPE_SUR_CASQUE = pt(0.84, 0.125);          // position sur l'image du singe (0 à 1, de gauche à droite et de haut en bas)
+  drawPlayer.pointFrontal = function pointFrontal(p) {
+    const current = playerPose(p.animation);
+    const scale = p.h / (illustration ? 150 : 149);
+    let local;
+    if (illustration) {
+      const motion = Math.min(1, Math.max(p.animation.stride, p.animation.air) * 3);
+      const point = pt(-48 + LAMPE_SUR_CASQUE.x * 75, -150 + LAMPE_SUR_CASQUE.y * 150);
+      local = motion < 0.025 ? point : transformPoint(point, pieceTransforms(current, illustration.reference)[0]);   // 0 = la tête
+    } else {
+      const c = Math.cos(current.tilt), n = Math.sin(current.tilt), x = 18, y = -30;   // dessus du casque du dessin de secours
+      local = pt(current.head.x + c * x - n * y, current.head.y + n * x + c * y);
+    }
+    return { x: p.x + p.w / 2 + p.facing * scale * local.x, y: p.y + p.h + scale * local.y, facing: p.facing };
+  };
+  return drawPlayer;
 })();

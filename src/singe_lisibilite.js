@@ -7,11 +7,13 @@ const SingeLisibilite = (() => {
   const halo = document.createElement('canvas');     // sa silhouette élargie et colorée (le liseré)
   const gs = singe.getContext('2d'), gh = halo.getContext('2d');
   let ox = 0, oy = 0;                       // coin haut-gauche des canvas, en coordonnées du monde (entières)
+  let lampe = null;                         // point d'attache de la lampe frontale (monde) : { x, y, facing }
   let courant = null;                       // le singe de l'image en cours (reçu par preparer, utilisé par dessinerMonde)
 
   // À appeler une fois par image, avant les dessins ci-dessous.
   function preparer(p) {
     courant = p;
+    lampe = CONFIG.LAMPE_FRONTALE && drawPlayer.pointFrontal ? drawPlayer.pointFrontal(p) : null;   // rien n'est calculé si la lampe est coupée
     const w = Math.ceil(p.w + 2 * MARGE) + 1, h = Math.ceil(p.h + 2 * MARGE) + 1;
     if (singe.width !== w || singe.height !== h) { singe.width = halo.width = w; singe.height = halo.height = h; }
     ox = Math.floor(p.x) - MARGE; oy = Math.floor(p.y) - MARGE;     // origine entière : le dessin garde sa netteté
@@ -41,6 +43,22 @@ const SingeLisibilite = (() => {
     ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
   }
 
+  // Lampe frontale : un petit point lumineux chaud avec un petit halo, posé sur le casque (halo préparé une seule fois).
+  let halo_lampe = null, couleur_lampe = '';
+  function dessinerLampe(ctx) {
+    if (!lampe || !CONFIG.LAMPE_FRONTALE) return;
+    if (!halo_lampe || couleur_lampe !== CONFIG.LAMPE_COULEUR) {
+      couleur_lampe = CONFIG.LAMPE_COULEUR;
+      halo_lampe = document.createElement('canvas'); halo_lampe.width = halo_lampe.height = 32;
+      const h = halo_lampe.getContext('2d'), c = couleur_lampe;
+      const d = h.createRadialGradient(16, 16, 0, 16, 16, 16);
+      d.addColorStop(0, 'rgba(255, 255, 240, 1)'); d.addColorStop(0.18, 'rgba(255, 255, 235, 0.95)');
+      d.addColorStop(0.3, 'rgba(' + c + ', 0.55)'); d.addColorStop(1, 'rgba(' + c + ', 0)');
+      h.fillStyle = d; h.fillRect(0, 0, 32, 32);
+    }
+    ctx.drawImage(halo_lampe, lampe.x - 9, lampe.y - 9, 18, 18);
+  }
+
   // Repère du monde (avec le décalage de la caméra) : la lueur, puis le liseré dur éventuel, puis le singe, à la place habituelle du singe.
   function dessinerMonde(ctx) {
     if (courant) dessinerLueur(ctx, courant);
@@ -52,6 +70,7 @@ const SingeLisibilite = (() => {
       ctx.restore();
     }
     ctx.drawImage(singe, ox, oy);
+    dessinerLampe(ctx);
   }
 
   // Repère d'écran, après la lumière : le singe n'est jamais noyé par l'obscurité.
@@ -63,5 +82,5 @@ const SingeLisibilite = (() => {
     ctx.restore();
   }
 
-  return { preparer, dessinerMonde, dessinerAutoeclairage };
+  return { preparer, dessinerMonde, dessinerAutoeclairage, lampe: () => lampe };
 })();
