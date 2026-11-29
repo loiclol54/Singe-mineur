@@ -1,24 +1,51 @@
 // La salle : contour généré depuis le dessin (src/salle1.js). Pas de plateformes pour l'instant.
 
-// Salle affichée : la salle 1 par défaut, la salle 2 (visite seule) avec http://localhost:8000/?salle=2
+// Les deux salles sont construites UNE fois (chacune garde son propre chemin de contour en cache).
+// Salle de départ : la salle 1 par défaut, la salle 2 avec http://localhost:8000/?salle=2 (pour les tests).
 const NUMERO_SALLE = new URLSearchParams(location.search).get('salle') === '2' ? 2 : 1;
 
-const ROOM = (() => {
-  const S = NUMERO_SALLE === 2 ? SALLE2 : SALLE1;
+function construireSalle(numero) {
+  const S = numero === 2 ? SALLE2 : SALLE1;
   const w = S.width, h = S.height, m = 200;
   return {
-    width: w, height: h, spawn: S.spawn,
+    numero, width: w, height: h, spawn: S.spawn,
     outline: S.outline, exits: S.exits,
-    decorMine: NUMERO_SALLE === 1,   // puits, rails, caisses, plateformes : décor propre à la salle 1
+    decorMine: numero === 1,   // puits, rails, caisses, plateformes : décor propre à la salle 1
     solids: [].concat(
       S.solids,
-      NUMERO_SALLE === 1 ? PLATEFORMES : [],   // escalier de plateformes de la salle 1 (src/plateformes.js)
-      // murs invisibles autour de la salle (les sorties mènent à d'autres salles, pas encore faites)
+      numero === 1 ? PLATEFORMES : [],   // escalier de plateformes de la salle 1 (src/plateformes.js)
+      // murs invisibles autour de la salle : ils bloquent aussi les sorties qui ne sont reliées à aucune salle
       [{ x: -m, y: -m, w: m, h: h + 2 * m }, { x: w, y: -m, w: m, h: h + 2 * m },
        { x: -m, y: -m, w: w + 2 * m, h: m }, { x: -m, y: h, w: w + 2 * m, h: m }]
     )
   };
-})();
+}
+
+const SALLES = { 1: construireSalle(1), 2: construireSalle(2) };
+let ROOM = SALLES[NUMERO_SALLE];   // salle active (variable globale lue par tous les fichiers)
+
+// Liaisons entre salles : salle -> côté de sortie -> { vers: salle d'arrivée, cote: côté d'arrivée }.
+// Les sorties absentes de cette table (haut et gauche de la salle 1, droite de la salle 2) restent fermées.
+const LIAISONS = {
+  1: { droite: { vers: 2, cote: 'gauche' } },
+  2: { gauche: { vers: 1, cote: 'droite' } }
+};
+
+// Passe dans une autre salle : le singe arrive à ENTREE_RETRAIT px à l'intérieur du bord, à la même hauteur
+// de pieds par rapport au sol de la sortie (bord bas de la zone de sortie), avec la même vitesse.
+function changerSalle(player, lien, sortieDepart) {
+  const vers = SALLES[lien.vers];
+  const arrivee = vers.exits.find(e => e.cote === lien.cote);
+  if (!arrivee) return false;
+  const auDessusDuSol = sortieDepart.fin - (player.y + player.h);   // hauteur des pieds au-dessus du sol de la sortie
+  ROOM = vers;
+  player.x = lien.cote === 'gauche' ? CONFIG.ENTREE_RETRAIT : vers.width - player.w - CONFIG.ENTREE_RETRAIT;
+  player.y = Math.max(arrivee.debut, Math.min(arrivee.fin - player.h, arrivee.fin - auDessusDuSol - player.h));
+  // sécurité : si on se retrouve un peu dans le sol, on remonte (au plus 40 px)
+  const dans = () => vers.solids.some(s => player.x < s.x + s.w && player.x + player.w > s.x && player.y < s.y + s.h && player.y + player.h > s.y);
+  for (let i = 0; i < 40 && dans(); i++) player.y -= 1;
+  return true;
+}
 
 // Plateformes et piliers : bois de mine peint (réglages PLATEFORME_* dans src/config.js, champs mousse / chaines / jambe dans src/plateformes.js).
 // Chaque élément est dessiné UNE fois dans un petit canvas (sprite) ; ensuite, un simple drawImage par image.

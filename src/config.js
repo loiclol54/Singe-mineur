@@ -85,5 +85,7 @@ const CONFIG = {
   POUSSIERES: 60,          // nombre de grains de poussière
   BRAISES: 12,             // nombre de braises
   FAISCEAUX: 0.12,         // intensité des faisceaux de lumière
-  BALANCEMENT: 3           // balancement des lanternes (degrés ; chaque lanterne a le sien dans DECOR)
+  BALANCEMENT: 3,          // balancement des lanternes (degrés ; chaque lanterne a le sien dans DECOR)
+  SORTIE_FONDU: 0.3,       // fondu noir à l'arrivée dans une autre salle (secondes ; 0 = pas de fondu)
+  ENTREE_RETRAIT: 40       // distance (px) entre le bord de la salle et le singe à son arrivée
 };

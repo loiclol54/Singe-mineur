@@ -3,15 +3,16 @@
 Dernière mise à jour : 2026-11-29
 
 ## Passation (à mettre à jour à chaque fin de tour)
-- Dernier agent : Claude Code (salle 2, étape 1/3 : contour converti et salle visitable seule)
-- En cours / à moitié fait : rien. `main` était à jour avant ce tour (fusion faite par fast-forward) ; les commits de la salle 2 sont sur la branche de travail seulement
-- Prochain pas : **salle 2, étape 2/3** = passage salle 1 (couloir de droite) ↔ salle 2 (entrée gauche), puis **étape 3/3** = décor mine → forêt (dégradé le long de la salle ; réutiliser roche, bois, étais, lanternes ; ajouter racines, mousse, fougères, champignons lumineux = images à faire créer par ChatGPT ; la forêt reste dans une grotte). Ensuite : double saut
+- Dernier agent : Claude Code (salle 2, étape 2/3 : passage salle 1 ↔ salle 2)
+- En cours / à moitié fait : rien, tout est commité et poussé sur `claude/gifted-mayer-m2sa9a` (et sur `claude/git-fetch-pull-st8vnw`). `main` n'est PAS à jour : il est à la salle 1 validée, sans la salle 2 ni le passage (Loïc décide quand fusionner)
+- Prochain pas : **salle 2, étape 3/3** = décor mine → forêt (dégradé le long de la salle ; réutiliser roche, bois, étais, lanternes ; ajouter racines, mousse, fougères, champignons lumineux = images à faire créer par ChatGPT ; la forêt reste dans une grotte). Ensuite : double saut. À vérifier par Loïc : le ressenti du passage et du fondu (réglages `SORTIE_FONDU` et `ENTREE_RETRAIT`)
 
 ## Lancer le jeu
 Dans le dossier du projet : `python3 -m http.server`, puis ouvrir http://localhost:8000 dans le navigateur.
 Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 
 ## Fait
+- **Passage salle 1 ↔ salle 2 (étape 2/3)** : en marchant jusqu'au bout du couloir de droite de la salle 1 (y 2490 à 2550), le singe arrive dans l'entrée gauche de la salle 2, et inversement. `src/room.js` construit les deux salles une seule fois (`SALLES`, chacune garde son contour en cache), `ROOM` est maintenant une variable globale modifiable (`let`) qui pointe vers la salle active, table `LIAISONS` (salle 1 « droite » ↔ salle 2 « gauche ») et fonction `changerSalle` : le singe arrive à `ENTREE_RETRAIT` (40 px) du bord, à la même hauteur de pieds au-dessus du sol de la sortie (bornée à la zone de sortie d'arrivée, remontée si elle l'enfonce dans le sol), même vitesse et même regard, caméra recalée d'un coup. `verifierSortie` dans `src/main.js` : le singe touche le bord dans une sortie reliée ET pousse vers l'extérieur (le mur invisible remet `vx` à 0, donc le sens se lit sur la touche : `Input.state.x`). Fondu noir à l'arrivée (`SORTIE_FONDU` = 0,3 s, 0 = pas de fondu ; `ENTREE_RETRAIT` = 40 px, dans `src/config.js`). Les autres sorties (haut et gauche de la salle 1, droite de la salle 2) restent des murs invisibles. `?salle=2` démarre toujours dans la salle 2. `window.__game.ROOM` suit la salle active. Le couloir de la salle 1 (60 px) débouche sur une entrée de 130 px : aucun raccord visuel nécessaire, l'alignement se fait sur le sol
 - **Salle 2 (étape 1/3)** : petite salle de transition mine → forêt, dessinée par Loïc (`docs/salles/salle2_original.jpg`). Photo préparée à part (redressée selon l'EXIF, bande noire rognée, flèches effacées, 4 bouts de trait prolongés jusqu'au bord pour créer les sorties, rognée en x 100 à 1760) → `docs/salles/salle2.jpg`, puis `python3 outils/dessin_vers_salle.py docs/salles/salle2.jpg src/salle2.js 200 310 50 SALLE2` (singe virtuel de 50 px de photo = échelle 1,08 px de jeu par px de photo) → `src/salle2.js` (FICHIER GÉNÉRÉ, ne pas modifier à la main). Salle de **1790 × 520 px**, entrée gauche de 130 px de haut (y 220 à 350), sortie droite de 90 px (y 350 à 440), départ (197, 285), sans relief ondulé (`ajouter_relief.py` non lancé). Visite seule : `http://localhost:8000/?salle=2` (sans le paramètre, la salle 1 est inchangée). `ROOM` (`src/room.js`) choisit la salle selon l'adresse et porte `decorMine` (vrai pour la salle 1) ; sans lui, puits, objets de `DECOR` (rails, caisses, étais…) et plateformes ne sont pas dessinés (`src/main.js`, `dessinerPuits` et `dessinerObjets` de `src/decor.js`). Le décor générique (mur de fond, boisage, bords de roche, ombre, lumière) s'affiche déjà dans la salle 2. Les lectures de `SALLE1.outline` dans `src/decor.js` (rails, puits) n'ont pas été changées : elles ne servent qu'à la salle 1
 - **Singe jouable articulé** : l’illustration originale de Loïc (`assets/player/singe.png`) s’affiche en entier au repos, avec le fond détouré. En marche, au saut, à la chute et en mode vol, 20 pièces pivotent autour des articulations. Les manches et le pantalon sont symétriques en épaisseur. La boîte de collision reste de 36 × 54 px.
 - Règles de travail (`AGENTS.md`, `CLAUDE.md`), conception (`docs/jeu.md`), `.gitignore`
@@ -98,9 +99,8 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 - [ ] Zones sombres (puits, près du gros bloc) : peu de lumière loin des lanternes ; ajuster `OBSCURITE` ou ajouter des lanternes si besoin
 - [x] ~~Plateformes de la salle 1~~ (faites et décorées) ; **salle 1 validée par Loïc**
 - [ ] Loïc : dessiner les salles suivantes (contours)
-- [ ] Salles reliées entre elles (passage par les sorties) : étape 2/3 de la salle 2 (couloir de droite de la salle 1 ↔ entrée gauche de la salle 2)
+- [x] ~~Passage salle 1 ↔ salle 2~~ (fait) ; [ ] autres sorties (haut du puits, gauche au sol de la salle 1, droite de la salle 2) : murs invisibles tant que les salles n'existent pas
 - [ ] Salle 2, étape 3/3 : décor mine → forêt (voir « Passation »)
-- [ ] Salle 2 : l'entrée (130 px) est plus haute que le couloir de la salle 1 (60 px) : à raccorder proprement à l'étape 2
 - [ ] Boutons tactiles pour le téléphone (si souhaité)
 - [ ] Première capacité : double saut
 - [ ] Feuille de route de l'ambiance (inspirée de Hollow Knight / Silksong, voir `docs/jeu.md`), dans l'ordre :

@@ -6,6 +6,26 @@ const cam = createCamera();
 updateCamera(cam, player, ROOM, true);
 
 let modeTest = false;
+let fondu = 0;   // temps restant du fondu noir après un changement de salle (secondes)
+
+// Le singe touche le bord de la salle dans une sortie reliée ET pousse vers l'extérieur : on change de salle.
+// (Le mur invisible remet vx à 0 : le sens se lit donc sur la touche de direction.)
+function verifierSortie() {
+  const liens = LIAISONS[ROOM.numero] || {};
+  for (const e of ROOM.exits) {
+    const lien = liens[e.cote];
+    if (!lien) continue;
+    const milieu = player.y + player.h / 2;
+    if (milieu < e.debut || milieu > e.fin) continue;
+    const touche = e.cote === 'droite' ? player.x + player.w >= ROOM.width - 1 && Input.state.x > 0
+                 : e.cote === 'gauche' ? player.x <= 1 && Input.state.x < 0 : false;
+    if (touche && changerSalle(player, lien, e)) {
+      fondu = CONFIG.SORTIE_FONDU;
+      updateCamera(cam, player, ROOM, true);   // caméra recalée d'un coup
+      return;
+    }
+  }
+}
 
 function step() {
   Input.update();
@@ -15,7 +35,9 @@ function step() {
   if (player.y > ROOM.height + 200) { // sécurité : tombé hors de la salle
     Object.assign(player, createPlayer(ROOM.spawn));
   }
+  verifierSortie();
   updateCamera(cam, player, ROOM, false);
+  if (fondu > 0) fondu = Math.max(0, fondu - CONFIG.DT);
 }
 
 function draw() {
@@ -39,6 +61,10 @@ function draw() {
   Ambiance.faisceaux(ctx, cam, ROOM);
   Ambiance.vignette(ctx);
   ctx.restore();                           // fin du zoom : le texte de debug garde sa taille à l'écran
+  if (fondu > 0 && CONFIG.SORTIE_FONDU > 0) {   // fondu noir à l'arrivée dans une salle
+    ctx.fillStyle = 'rgba(0, 0, 0, ' + (fondu / CONFIG.SORTIE_FONDU) + ')';
+    ctx.fillRect(0, 0, CONFIG.ECRAN_W, CONFIG.ECRAN_H);
+  }
   ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
   if (modeTest) ctx.fillText('MODE TEST (vol) : touche T ou bouton Options pour quitter', 12, 48);
   ctx.fillText(Input.state.gamepad ? 'Manette détectée' : 'Clavier (appuie sur un bouton de la manette pour l\'activer)', 12, 24);
@@ -58,4 +84,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game = { player, cam, ROOM, step }; // pour les tests
+window.__game = { player, cam, get ROOM() { return ROOM; }, step, changerSalle }; // pour les tests
