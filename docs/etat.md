@@ -4,7 +4,7 @@ Dernière mise à jour : 2026-11-29
 
 ## Passation (à mettre à jour à chaque fin de tour)
 - Dernier agent : Claude Code (passage entre les salles : fondu en 3 temps + correction des bords de roche qui flottaient)
-- En cours / à moitié fait : rien, tout est commité et poussé sur `claude/gifted-mayer-m2sa9a` (et `claude/git-fetch-pull-st8vnw`). `main` est à jour jusqu'au passage salle 1 ↔ salle 2 inclus (commit `da872bb`) ; il n'a PAS le fondu en 3 temps ni la correction des bords (Loïc décide quand fusionner)
+- En cours / à moitié fait : rien, tout est commité et poussé sur `claude/gifted-mayer-m2sa9a` (et `claude/git-fetch-pull-st8vnw`). `main` est à jour (Loïc autorise l'agent à pousser sur `main` à chaque changement, par fast-forward depuis la branche de travail)
 - Prochain pas : **salle 2, étape 3/3** = décor mine → forêt (dégradé le long de la salle ; réutiliser roche, bois, étais, lanternes ; ajouter racines, mousse, fougères, champignons lumineux = images à faire créer par ChatGPT ; la forêt reste dans une grotte). Ensuite : double saut. À vérifier par Loïc : le ressenti du fondu (réglages `FONDU_SORTANT`, `PAUSE_NOIRE`, `FONDU_ENTRANT`)
 
 ## Lancer le jeu
