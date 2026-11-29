@@ -40,6 +40,8 @@ const CONFIG = {
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)
+  RAILS_LISSAGE: 16,       // les rails suivent le sol, lissé de ± ce nombre de px (0 = suit chaque aspérité)
+  RAILS_ENFONCEMENT: 7,    // les rails s'enfoncent de ce nombre de px dans le sol
   PLATEFORME_OPACITE: 1,   // opacité des plateformes et piliers en bois (0 = cachés ; les collisions restent)
   PLATEFORME_OMBRE: 1,     // ombre douce sous les plateformes et piliers (0 = coupée)
   PLATEFORME_MOUSSE: 1,    // quantité de mousse sur les plateformes concernées (0 = coupée)

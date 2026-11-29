@@ -150,7 +150,7 @@ const Decor = (() => {
   const DECOR = [
     { image: 'rails.png',    x: 250,  y: 3190, largeur: 160, ancrage: 'bas', repetition: 2100 },
     { image: 'caisses.png',  x: 330,  y: 3190, largeur: 170, ancrage: 'bas' },
-    { image: 'wagonnet.png', x: 1600, y: 3180, largeur: 100, ancrage: 'bas' },
+    { image: 'wagonnet.png', x: 1600, y: 3178, largeur: 100, ancrage: 'bas' },
     { image: 'poutre.png',   x: 700,  y: 3190, largeur: 150, ancrage: 'bas' },
     { image: 'poutre.png',   x: 1300, y: 3190, largeur: 150, ancrage: 'bas' },
     { image: 'poutre.png',   x: 1900, y: 3190, largeur: 150, ancrage: 'bas' },
@@ -564,6 +564,61 @@ const Decor = (() => {
     dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
   }
 
+  // --- Rails qui épousent le sol : l'image est découpée en tranches de RAILS_PAS px, chacune posée sur le profil du sol
+  // (RAILS_LISSAGE : lissage de ±px ; RAILS_ENFONCEMENT : px enfoncés dans le sol) et inclinée selon la pente.
+  const RAILS_PAS = 8;               // largeur d'une tranche (doit diviser la largeur de l'objet : 160 = 20 × 8)
+  let profilRails = null;            // { cle, x0, y: [...] } calculé une seule fois (refait si un réglage change)
+  function profilSol(x0, longueur, lissage) {
+    if (typeof SALLE1 === 'undefined' || !SALLE1.outline) return null;
+    const arêtes = [];
+    for (const boucle of SALLE1.outline) {
+      for (let i = 0; i < boucle.length; i++) {
+        const a = boucle[i], b = boucle[(i + 1) % boucle.length];
+        if (a[0] !== b[0] && Math.max(a[1], b[1]) > 2900) arêtes.push([a, b]);
+      }
+    }
+    const n = Math.ceil(longueur / 2) + 1, brut = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {                       // bord haut du sol : le plus haut y sous y = 3000 (le sol de la chambre)
+      const x = x0 + 2 * i;
+      for (const [a, b] of arêtes) {
+        if ((a[0] - x) * (b[0] - x) > 0) continue;
+        const y = a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
+        if (y > 3000 && y < 3400 && (brut[i] === null || y < brut[i])) brut[i] = y;
+      }
+    }
+    if (brut.some(v => v === null)) return null;        // sol introuvable : ancien comportement
+    const k = Math.max(0, Math.round(lissage / 2)), lisse = [];
+    for (let i = 0; i < n; i++) {                       // moyenne glissante ±lissage px
+      let somme = 0, nb = 0;
+      for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) { somme += brut[j]; nb++; }
+      lisse.push(somme / nb);
+    }
+    return lisse;
+  }
+  function dessinerRailsSol(ctx, cam, o, img, r) {
+    const cle = CONFIG.RAILS_LISSAGE + '|' + o.x + '|' + o.repetition;
+    if (!profilRails || profilRails.cle !== cle) {
+      const y = profilSol(o.x, o.repetition + RAILS_PAS, CONFIG.RAILS_LISSAGE);
+      profilRails = { cle, y };
+    }
+    const y = profilRails.y;
+    if (!y) return false;
+    const yAt = x => { const t = (x - o.x) / 2, i = Math.min(y.length - 2, Math.max(0, Math.floor(t))); return y[i] + (y[i + 1] - y[i]) * (t - i); };
+    const enf = CONFIG.RAILS_ENFONCEMENT, h = r.h;
+    const debut = Math.max(0, Math.floor((cam.x - o.x) / RAILS_PAS) * RAILS_PAS);
+    const fin = Math.min(o.repetition, cam.x + CONFIG.W - o.x + RAILS_PAS);
+    for (let dx = debut; dx < fin; dx += RAILS_PAS) {
+      const y0 = yAt(o.x + dx) + enf, y1 = yAt(o.x + dx + RAILS_PAS) + enf;
+      if (y0 - h > cam.y + CONFIG.H || y0 < cam.y) continue;
+      const u = dx % o.largeur;                          // position dans le motif : les traverses restent continues
+      ctx.save();
+      ctx.transform(1, (y1 - y0) / RAILS_PAS, 0, 1, o.x + dx, y0);   // incline la tranche selon la pente du sol
+      ctx.drawImage(img, u / o.largeur * img.width, 0, RAILS_PAS / o.largeur * img.width, img.height, 0, -h, RAILS_PAS + 0.6, h);
+      ctx.restore();
+    }
+    return true;
+  }
+
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.
   function dessinerObjets(ctx, cam) {
     for (const o of DECOR) {
@@ -571,6 +626,7 @@ const Decor = (() => {
       const img = images[o.image];
       if (o.repetition) {            // répété horizontalement à partir du bord gauche x
         if (!img) continue;
+        if (o.image === 'rails.png' && dessinerRailsSol(ctx, cam, o, img, r)) continue;   // rails qui suivent le sol
         for (let dx = 0; dx < o.repetition; dx += o.largeur) {
           const x = o.x + dx;
           if (x > cam.x + CONFIG.W || x + o.largeur < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
