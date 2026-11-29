@@ -2,6 +2,11 @@
 
 Dernière mise à jour : 2026-11-29
 
+## Passation (à mettre à jour à chaque fin de tour)
+- Dernier agent : Claude Code (lampe frontale du singe, allègement du dessin, passage de relais)
+- En cours / à moitié fait : rien ; branche fusionnée dans `main` à la fin de ce tour
+- Prochain pas conseillé : à choisir avec Loïc dans la feuille de route (voir « À faire »)
+
 ## Lancer le jeu
 Dans le dossier du projet : `python3 -m http.server`, puis ouvrir http://localhost:8000 dans le navigateur.
 Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.

@@ -20,3 +20,10 @@ Règles communes à Claude Code et Codex. Lis aussi `docs/jeu.md` (conception) e
 ## Code
 - Fichiers simples et lisibles, noms en anglais dans le code, commentaires en français.
 - Réglages (gravité, vitesse, saut) regroupés dans un fichier de constantes pour pouvoir les ajuster facilement.
+
+## Passage de relais (Claude Code ↔ Codex)
+Claude Code tourne dans le cloud, Codex sur la machine de Loïc : seul GitHub les relie. Il faut donc tout commiter et pousser.
+- **Branche partagée** : les deux agents travaillent sur la même branche de travail (`claude/gifted-mayer-m2sa9a`), jamais sur une autre, et ne poussent jamais directement sur `main` (seul Loïc met `main` à jour, ou demande la fusion à un agent).
+- **Fin de tour** : tout est commité ET poussé avant de passer la main ; mettre à jour le bloc de passation en tête de `docs/etat.md`.
+- **Début de tour** : `git fetch` puis `git pull`, `git status` propre, lecture de `docs/etat.md` et de `git log`. Si l'arbre n'est pas propre ou si la branche n'est pas à jour : s'arrêter et prévenir Loïc.
+- **Fichiers générés** (`src/salle1.js`, images) : toujours régénérés avec les outils (`outils/`), jamais modifiés à la main ; le noter dans l'état.
