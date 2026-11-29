@@ -40,6 +40,7 @@ const CONFIG = {
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)
+  COUCHE_FONDU_PLAFOND: 260, // longueur (px) du fondu au-dessus du plafond des couches de profondeur (visible à l'embouchure du puits ; 0 = ancien rendu)
   PUITS_PAROIS: 1,         // opacité des parois de roche peintes du puits (0 = cachées)
   PUITS_PAROI_LARGEUR: 120, // largeur dessinée (px) des parois : environ la moitié dépasse dans la roche, hors de la vue
   PUITS_EAU: 1,            // opacité des filets d'eau du puits (0 = cachés)

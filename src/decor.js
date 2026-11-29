@@ -457,7 +457,7 @@ const Decor = (() => {
   ];
 
   // Image d'une bande : mise à l'échelle de la couche, teintée (puis voilée de brume) UNE SEULE FOIS (mise en cache).
-  function fabriquerBande(couche, nomImage) {
+  function fabriquerBande(couche, nomImage, type) {
     const img = images[nomImage];
     if (!img) return null;
     const s = couche.echelle, w = Math.round(img.width * s), h = Math.round(img.height * s);
@@ -468,6 +468,14 @@ const Decor = (() => {
     g.globalCompositeOperation = 'source-atop';                        // la teinte ne touche que les pixels visibles
     g.globalAlpha = couche.force; g.fillStyle = couche.teinte; g.fillRect(0, 0, w, h);
     if (couche.brume) { g.globalAlpha = couche.brume; g.fillStyle = '#8c9bb5'; g.fillRect(0, 0, w, h); }
+    // Bande « plafond » : le prolongement au-dessus du plafond, normalement caché par la roche, est visible à l'embouchure du puits.
+    // Il s'estompe donc en douceur AVANT la coupe d'EXTRUSION_IGNOREE (sinon : bord horizontal net). COUCHE_FONDU_PLAFOND = 0 : sans fondu.
+    if (type === 'plafond' && CONFIG.COUCHE_FONDU_PLAFOND > 0) {
+      const coupe = Math.round(EXTRUSION_IGNOREE * s);
+      const d = g.createLinearGradient(0, coupe, 0, coupe + CONFIG.COUCHE_FONDU_PLAFOND * s);
+      d.addColorStop(0, 'rgba(0, 0, 0, 0)'); d.addColorStop(0.3, 'rgba(0, 0, 0, 0.05)'); d.addColorStop(0.65, 'rgba(0, 0, 0, 0.4)'); d.addColorStop(1, 'rgba(0, 0, 0, 1)');   // départ très doux (pas de bord visible)
+      g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1; g.fillStyle = d; g.fillRect(0, 0, w, h);
+    }
     return { cv, w, h, ext: Math.round(EXTRUSION_COUCHE * s) };
   }
 
@@ -478,9 +486,9 @@ const Decor = (() => {
     const rx = Math.round(cam.x), ry = Math.round(cam.y), p = couche.parallaxe();
     const borne = (v, a, b) => Math.max(a, Math.min(b, v));
     for (const b of couche.bandes) {
-      const cle = couche.nom + '|' + b.image;
+      const cle = couche.nom + '|' + b.image + '|' + b.type + '|' + CONFIG.COUCHE_FONDU_PLAFOND;   // refait si le réglage change
       let t = tuiles[cle];
-      if (t === undefined) t = tuiles[cle] = fabriquerBande(couche, b.image);   // null tant que l'image n'est pas chargée
+      if (t === undefined) t = tuiles[cle] = fabriquerBande(couche, b.image, b.type);   // null tant que l'image n'est pas chargée
       if (!t) continue;
       // caméra de référence : joueur posé sur le sol (ou sous le plafond), bornée aux limites de la salle. À cet endroit la
       // ligne d'ancrage coïncide exactement avec le sol ou le plafond réel ; ailleurs la couche se décale selon sa parallaxe.
