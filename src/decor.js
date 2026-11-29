@@ -659,5 +659,139 @@ const Decor = (() => {
     });
   }
 
-  return { images, DECOR, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, tuileBoisage: nom => tuiles[nom] || null };
+  // --- Arrière-plan du puits (zone x ≈ 1400 à 2500, y ≈ 0 à 2120 de la salle 1) : cadres de boisage sur 2 plans de profondeur,
+  // chaînes qui se balancent, lumière froide en haut et assombrissement vers le bas. Réglages PUITS_* dans src/config.js (0 coupe).
+  const ZONE_PUITS = { x0: 1400, x1: 2500, y0: 0, y1: 2120 };
+  // Cadres : y = dessus de la traverse ; plan 1 = devant (grand), plan 2 = derrière (petit, plus sombre) ; chaines : positions 0..1 et longueurs.
+  // Les cadres à y = 370, 1070 et 1870 portent les lanternes du puits (accrochées juste sous leur traverse).
+  const CADRES_PUITS = [
+    { y: 370,  plan: 1, chaines: [{ f: 0.12, l: 150 }, { f: 0.9, l: 110 }] },
+    { y: 720,  plan: 2, chaines: [{ f: 0.3, l: 120 }, { f: 0.7, l: 80 }] },
+    { y: 1070, plan: 1, chaines: [{ f: 0.15, l: 130 }, { f: 0.88, l: 170 }] },
+    { y: 1440, plan: 2, chaines: [{ f: 0.25, l: 100 }, { f: 0.75, l: 140 }] },
+    { y: 1870, plan: 1, chaines: [{ f: 0.14, l: 120 }, { f: 0.9, l: 90 }] }
+  ];
+  let spritesPuits = null;          // { cle, liste } préparés une seule fois (refaits si l'image ou un réglage change)
+
+  // abscisses des deux parois du puits à la hauteur y (contour de la salle 1)
+  function parois(y) {
+    const xs = [];
+    for (const boucle of SALLE1.outline) {
+      for (let i = 0; i < boucle.length; i++) {
+        const a = boucle[i], b = boucle[(i + 1) % boucle.length];
+        if (a[1] === b[1] || (a[1] - y) * (b[1] - y) > 0) continue;
+        const x = a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]);
+        if (x > ZONE_PUITS.x0 && x < ZONE_PUITS.x1) xs.push(x);
+      }
+    }
+    return xs.length >= 2 ? [Math.min(...xs), Math.max(...xs)] : null;
+  }
+
+  // Bande de l'image plateforme.png répétée (une copie sur deux retournée : pas de coupure) ; vertical = bande tournée.
+  function bandeBoisPuits(g, img, x, y, len, ep, vertical) {
+    if (!img) { g.fillStyle = '#4a3626'; g.fillRect(x, y, vertical ? ep : len, vertical ? len : ep); return; }
+    const pas = img.width * ep / img.height;
+    g.save();
+    if (vertical) g.transform(0, 1, 1, 0, x, y); else g.translate(x, y);
+    g.beginPath(); g.rect(0, 0, len, ep); g.clip();
+    for (let u = 0, i = 0; u < len; u += pas, i++) {
+      g.save();
+      if (i % 2) { g.translate(u + pas, 0); g.scale(-1, 1); } else g.translate(u, 0);
+      g.drawImage(img, 0, 0, pas, ep);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  function fabriquerCadre(c, img) {
+    const p = parois(c.y + 10);
+    if (!p) return null;
+    const proche = c.plan === 1, ep = proche ? 30 : 20, pw = proche ? 26 : 18, L = proche ? 170 : 110;
+    const M = 40, bx = p[0] - 12, bw = p[1] - p[0] + 24, by = c.y;
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(bw + 2 * M); cv.height = Math.ceil(L + 2 * M);
+    const g = cv.getContext('2d');
+    g.translate(M - bx, M - by);
+    const ombre = tracer => {                       // ombre douce sur le mur
+      g.save(); g.shadowColor = 'rgba(0, 0, 0, 0.55)'; g.shadowBlur = 12; g.shadowOffsetY = 8; g.fillStyle = '#000'; tracer(); g.restore();
+    };
+    const poteauG = p[0] - 4, poteauD = p[1] - pw + 4;
+    // jambes de force en biais (derrière les montants et la traverse)
+    const jambe = (xs, sens) => {
+      const e = proche ? 12 : 9, hy = proche ? 70 : 48, lx = proche ? 60 : 40;
+      g.beginPath(); g.moveTo(xs, c.y + ep + hy); g.lineTo(xs, c.y + ep + hy - e - 6); g.lineTo(xs + sens * lx, c.y + ep - 1); g.lineTo(xs + sens * (lx - e - 6), c.y + ep - 1); g.closePath();
+      ombre(() => g.fill()); g.fillStyle = '#3b2a1c'; g.fill(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#21160d'; g.stroke();
+    };
+    jambe(poteauG + pw, 1); jambe(poteauD, -1);
+    // montants et traverse
+    for (const x of [poteauG, poteauD]) {
+      ombre(() => g.fillRect(x, c.y, pw, L));
+      bandeBoisPuits(g, img, x, c.y, L, pw, true);
+      g.lineWidth = 3; g.strokeStyle = '#21160d'; g.strokeRect(x, c.y, pw, L);
+    }
+    ombre(() => g.fillRect(bx, c.y, bw, ep));
+    bandeBoisPuits(g, img, bx, c.y, bw, ep, false);
+    g.lineWidth = 3; g.strokeStyle = '#21160d'; g.strokeRect(bx, c.y, bw, ep);
+    if (!proche) { g.fillStyle = 'rgba(8, 12, 24, 0.5)'; g.fillRect(bx - 4, c.y - 4, bw + 8, L + 8); }   // plan lointain : plus sombre
+    return { cv, x: bx - M, y: by - M, c, p, ep, proche };
+  }
+
+  function dessinerChaine(ctx, x, y, l, angle, proche) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    ctx.globalAlpha *= proche ? 1 : 0.65;
+    for (let yy = 0, k = 0; yy < l; yy += 7, k++) {
+      ctx.lineWidth = 2; ctx.strokeStyle = '#25252a'; ctx.beginPath();
+      ctx.ellipse(0, yy + 4, k % 2 ? 1.6 : 3, 4.5, 0, 0, 7); ctx.stroke();
+      ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(190, 190, 200, 0.45)'; ctx.beginPath();
+      ctx.ellipse(-0.4, yy + 3.6, k % 2 ? 1.2 : 2.4, 3.8, 0, 3.5, 5.2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // À appeler dans le repère du monde, juste après drawRoom (avant les bords de roche, les objets, les plateformes et le singe).
+  function dessinerPuits(ctx, cam, room) {
+    const Z = ZONE_PUITS;
+    if (!room.chemin || typeof SALLE1 === 'undefined' || !SALLE1.outline) return;
+    if (cam.x > Z.x1 || cam.x + CONFIG.W < Z.x0 || cam.y > Z.y1 || cam.y + CONFIG.H < Z.y0) return;
+    const img = images['plateforme.png'] || null;
+    const cle = (img ? 1 : 0) + '|' + CONFIG.PUITS_CADRES;
+    if (!spritesPuits || spritesPuits.cle !== cle) {
+      spritesPuits = { cle, liste: CONFIG.PUITS_CADRES > 0 ? CADRES_PUITS.map(c => fabriquerCadre(c, img)).filter(Boolean) : [] };
+    }
+    const t = performance.now() / 1000;
+    ctx.save();
+    ctx.clip(room.chemin, 'evenodd');
+    // plan lointain d'abord, puis plan proche
+    for (const plan of [2, 1]) {
+      for (const s of spritesPuits.liste) {
+        if (s.c.plan !== plan) continue;
+        if (s.y > cam.y + CONFIG.H || s.y + s.cv.height < cam.y - 250) continue;   // visible (les chaînes pendent sous le cadre)
+        ctx.globalAlpha = Math.min(1, CONFIG.PUITS_CADRES);
+        ctx.drawImage(s.cv, s.x, s.y);
+        if (CONFIG.PUITS_CHAINES > 0) {
+          const larg = s.p[1] - s.p[0];
+          s.c.chaines.forEach((ch, i) => {
+            const angle = 0.05 * CONFIG.PUITS_CHAINES * Math.sin(t * 1.1 + s.c.y * 0.01 + i * 2);
+            dessinerChaine(ctx, s.p[0] + ch.f * larg, s.c.y + s.ep - 2, ch.l * Math.min(1, CONFIG.PUITS_CHAINES), angle, s.proche);
+          });
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    // profondeur : le puits s'assombrit vers le bas (puis s'éclaircit en débouchant dans la chambre) ; lumière froide en haut
+    const larg = Z.x1 - Z.x0, haut = Z.y1 - Z.y0;
+    if (CONFIG.PUITS_PROFONDEUR > 0) {
+      const d = ctx.createLinearGradient(0, Z.y0, 0, Z.y1);
+      d.addColorStop(0, 'rgba(0, 0, 0, 0)'); d.addColorStop(0.2, 'rgba(0, 0, 0, 0)');
+      d.addColorStop(0.7, 'rgba(0, 0, 0, ' + CONFIG.PUITS_PROFONDEUR + ')'); d.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = d; ctx.fillRect(Z.x0, Z.y0, larg, haut);
+    }
+    if (CONFIG.PUITS_LUMIERE > 0) {
+      const l = ctx.createLinearGradient(0, Z.y0, 0, Z.y0 + 600);
+      l.addColorStop(0, 'rgba(170, 200, 230, ' + CONFIG.PUITS_LUMIERE + ')'); l.addColorStop(1, 'rgba(170, 200, 230, 0)');
+      ctx.fillStyle = l; ctx.fillRect(Z.x0, Z.y0, larg, 600);
+    }
+    ctx.restore();
+  }
+
+  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, tuileBoisage: nom => tuiles[nom] || null };
 })();
