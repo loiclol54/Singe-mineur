@@ -489,21 +489,87 @@ const Decor = (() => {
 
   // Poutre collée à une bande « plafond » (embouchure du puits) : elle est posée sur la ligne d'ancrage de la bande, avec la même
   // parallaxe, donc elle cache toujours exactement la ligne où commence le dessin de la couche, quelle que soit la caméra.
-  // Image plateforme.png (couleur unie sans elle), teintée comme la couche ; bouts estompés. Réglages COUCHE_POUTRE* dans src/config.js.
+  // Dessinée EXACTEMENT comme les poutres du boisage (même texture bois_planches.png, mêmes constantes de style CONTOUR, TREMBLE,
+  // LUMIERE_PEINTE, OMBRE_*, mêmes plaques de fer rouillé, mousse et chaînes) avec les valeurs de BOISAGES (boisage_2 pour la couche
+  // moyenne : brun sombre ; boisage_1 pour la lointaine : bleu-gris et brume). Bouts estompés. Réglages COUCHE_POUTRE* dans src/config.js.
   function fabriquerPoutreCouche(couche, e) {
-    const img = images['plateforme.png'] || null, M = 4;
-    const x0 = CONFIG.COUCHE_OUVERTURE_X0 - 80, w = Math.round(CONFIG.COUCHE_OUVERTURE_X1 + 80 - x0), h = e + 2 * M;
+    const c = couche.nom === 'couche_1' ? BOISAGES[0] : BOISAGES[1];
+    const bois = images['bois_planches.png'] || null, alea = aleatoire(c.graine + 7), reel = (a, b) => a + (b - a) * alea();
+    const x0 = CONFIG.COUCHE_OUVERTURE_X0 - 80, w = Math.round(CONFIG.COUCHE_OUVERTURE_X1 + 80 - x0);
+    const M = 24, CH = 80, h = M + e + CH;                              // M : marge (contour, ombre, plaques) ; CH : place pour les chaînes
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const g = cv.getContext('2d');
-    bandeBoisPuits(g, img, 0, M, w, e, false);
-    const deg = g.createLinearGradient(0, M, 0, M + e);                // dessus clair, dessous sombre
-    deg.addColorStop(0, 'rgba(255, 225, 165, 0.3)'); deg.addColorStop(0.4, 'rgba(255, 225, 165, 0)'); deg.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
-    g.fillStyle = deg; g.fillRect(0, M, w, e);
-    g.lineWidth = 3; g.strokeStyle = '#21160d'; g.strokeRect(-2, M, w + 4, e);   // contour brun très sombre
-    g.globalCompositeOperation = 'source-atop';                       // même teinte que la couche
-    g.globalAlpha = couche.force; g.fillStyle = couche.teinte; g.fillRect(0, 0, w, h);
-    if (couche.brume) { g.globalAlpha = couche.brume; g.fillStyle = '#8c9bb5'; g.fillRect(0, 0, w, h); }
-    g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1;   // bouts estompés sur 80 px
+    let motif = '#5a4030';                                              // sans la texture : bois en couleur unie
+    if (bois) {
+      const taille = bois.height, ech = w / Math.max(1, Math.round(w / (taille * c.bois))) / taille;
+      motif = g.createPattern(bois, 'repeat');
+      if (motif.setTransform) motif.setTransform(new DOMMatrix().rotate(90).scale(ech));
+    }
+    const harm = () => [[5, 0.5], [11, 0.3], [23, 0.2]].map(([n, p]) => [n + Math.floor(alea() * 4), alea() * 6.2832, p]);
+    const tremble = () => { const hm = harm(); return t => TREMBLE * hm.reduce((s, [n, ph, p]) => s + p * Math.sin(6.2832 * n * t / w + ph), 0); };
+    const fh = tremble(), fb = tremble(), chemin = new Path2D(), EXTRA = 16;
+    for (let x = -EXTRA; x <= w + EXTRA; x += 8) chemin[x === -EXTRA ? 'moveTo' : 'lineTo'](x, M + fh(x));
+    for (let x = w + EXTRA; x >= -EXTRA; x -= 8) chemin.lineTo(x, M + e + fb(x));
+    chemin.closePath();
+    // 0) ombre portée douce (seule l'ombre est dessinée, la forme est tracée hors du dessin)
+    g.save(); const DECAL = 10000;
+    g.shadowColor = 'rgba(0, 0, 0, ' + OMBRE_FORCE + ')'; g.shadowBlur = OMBRE_FLOU;
+    g.shadowOffsetX = OMBRE_DECALAGE + DECAL; g.shadowOffsetY = OMBRE_DECALAGE;
+    g.translate(-DECAL, 0); g.fillStyle = '#000'; g.fill(chemin);
+    g.restore();
+    // 1) bois + volume peint + contour sombre
+    g.fillStyle = motif; g.fill(chemin);
+    g.save(); g.clip(chemin);
+    const d = g.createLinearGradient(0, M, 0, M + e);
+    d.addColorStop(0, LUMIERE_PEINTE); d.addColorStop(0.45, 'rgba(255, 230, 180, 0)'); d.addColorStop(1, OMBRE_PEINTE);
+    g.fillStyle = d; g.fillRect(-EXTRA, 0, w + 2 * EXTRA, h);
+    g.restore();
+    g.lineWidth = CONTOUR; g.lineJoin = 'round'; g.strokeStyle = CONTOUR_COULEUR; g.stroke(chemin);
+    // plaques de fer rouillé à 3 rivets : près des parois et au milieu
+    const plaques = [CONFIG.COUCHE_OUVERTURE_X0 + 90, CONFIG.COUCHE_OUVERTURE_X1 - 90].map(x => x - x0);   // près des parois (le milieu reste libre : lanterne, étais)
+    // 2) mousse jaune-verte sur le dessus (posée sur le bord supérieur : attachée)
+    for (let m = 0, n = 3 + Math.floor(alea() * 3); m < n; m++) {
+      const x = reel(80, w - 80), lames = 5 + Math.floor(alea() * 3), haut = reel(0.4, 0.8) * e, large = reel(0.9, 1.4) * e, y = M + 2;
+      const p = new Path2D(); p.moveTo(x - large / 2, y);
+      for (let b = 0; b < lames; b++) {
+        const bx = x - large / 2 + (b + 0.5) * large / lames, hh = haut * reel(0.5, 1), dx = reel(-3, 3);
+        p.lineTo(bx - large / lames / 2, y); p.lineTo(bx + dx, y - hh); p.lineTo(bx + large / lames / 2, y);
+      }
+      p.lineTo(x + large / 2, y); p.closePath();
+      g.fillStyle = alea() > 0.5 ? '#8c8a28' : '#a09a30'; g.fill(p);
+      g.lineWidth = 2; g.lineJoin = 'round'; g.strokeStyle = 'rgba(40, 30, 6, 0.85)'; g.stroke(p);
+    }
+    // 3) chaînes qui pendent du dessous : 3 à 6 maillons, loin des plaques
+    for (let m = 0, nb = 1 + Math.floor(alea() * 2); m < nb; m++) {
+      let x = reel(90, w - 90);
+      if (plaques.some(px => Math.abs(px - x) < 60)) x = (plaques[0] + plaques[1]) / 2 + 60 * (m ? -1 : 1);
+      const maillons = 3 + Math.floor(alea() * 4);
+      let y = M + e - 3;
+      for (let n = 0; n < maillons; n++) {
+        const large = n % 2 === 0 ? 5.5 : 2.6, p = new Path2D();
+        p.ellipse(x, y + 9, large, 10, 0, 0, 6.2832);
+        g.fillStyle = '#6a5a48'; g.fill(p); g.lineWidth = 2.2; g.strokeStyle = 'rgba(25, 15, 8, 0.95)'; g.stroke(p);
+        y += 16;
+      }
+    }
+    for (const cx of plaques) {                                         // plaque de fer rouillé
+      const pw = c.poteau, ph = e * 1.3, cy = M + e / 2;
+      const p = new Path2D(); p.roundRect ? p.roundRect(cx - pw / 2, cy - ph / 2, pw, ph, 4) : p.rect(cx - pw / 2, cy - ph / 2, pw, ph);
+      const dg = g.createLinearGradient(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
+      dg.addColorStop(0, '#9a6a3c'); dg.addColorStop(0.5, '#6e5640'); dg.addColorStop(1, '#4e4a4c');
+      g.fillStyle = dg; g.fill(p); g.lineWidth = 3; g.strokeStyle = CONTOUR_COULEUR; g.lineJoin = 'round'; g.stroke(p);
+      for (const dx of [-0.32, 0, 0.32]) {
+        g.beginPath(); g.arc(cx + dx * pw, cy, Math.max(2.5, e * 0.1), 0, 6.2832);
+        g.fillStyle = '#b08858'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = CONTOUR_COULEUR; g.stroke();
+      }
+    }
+    // 4) teinte par-dessus (uniquement là où il y a du bois), puis voile de brume pour la couche lointaine
+    g.save(); g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = c.force; g.fillStyle = c.teinte; g.fillRect(0, 0, w, h);
+    if (c.brume) { g.globalAlpha = c.brume; g.fillStyle = '#8c9bb5'; g.fillRect(0, 0, w, h); }
+    g.restore();
+    // 5) bouts estompés sur 80 px
+    g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1;
     const f = g.createLinearGradient(0, 0, w, 0);
     f.addColorStop(0, 'rgba(0, 0, 0, 0)'); f.addColorStop(80 / w, 'rgba(0, 0, 0, 1)'); f.addColorStop(1 - 80 / w, 'rgba(0, 0, 0, 1)'); f.addColorStop(1, 'rgba(0, 0, 0, 0)');
     g.fillStyle = f; g.fillRect(0, 0, w, h);
@@ -601,7 +667,7 @@ const Decor = (() => {
         if (fd) fac *= borne(((rx + bx) - centre) / FONDU_EXTREMITE, 0, 1);
         const e = couche.nom === 'couche_1' ? CONFIG.COUCHE_POUTRE_EPAISSEUR_1 : CONFIG.COUCHE_POUTRE_EPAISSEUR_2;
         if (fac > 0.01 && e > 0) {
-          const cleP = 'poutre|' + cle + '|' + (images['plateforme.png'] ? 1 : 0) + '|' + e + '|' + CONFIG.COUCHE_OUVERTURE_X0 + '|' + CONFIG.COUCHE_OUVERTURE_X1;
+          const cleP = 'poutre|' + cle + '|' + (images['bois_planches.png'] ? 1 : 0) + '|' + e + '|' + CONFIG.COUCHE_OUVERTURE_X0 + '|' + CONFIG.COUCHE_OUVERTURE_X1;
           let sp = tuiles[cleP];
           if (sp === undefined) sp = tuiles[cleP] = fabriquerPoutreCouche(couche, e);
           const py = ry + ay - e + 10 - sp.M;                                       // haut de la poutre ≈ e − 10 px au-dessus de la ligne
