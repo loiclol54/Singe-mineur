@@ -42,6 +42,7 @@ const Decor = (() => {
   charger('fond_mur.png', false);
   charger('bois_planches.png', false);
   charger('plateforme.png', false);
+  for (const nom of ['paroi_puits_1', 'paroi_puits_2', 'paroi_puits_3', 'eau_puits']) charger(nom + '.png', false);
   for (const nom of ['couche_lointaine_sol', 'couche_lointaine_plafond', 'couche_moyenne_sol', 'couche_moyenne_plafond']) charger(nom + '.png', false);
   charger('roche.png', false);
   charger('bord_roche.png', false);
@@ -747,6 +748,91 @@ const Decor = (() => {
     ctx.restore();
   }
 
+  // --- Parois peintes et filets d'eau du puits (images paroi_puits_1/2/3.png et eau_puits.png).
+  // Les parois sont posées en tranches de 8 px qui suivent le contour des deux murs du puits (profil calculé une seule fois) ;
+  // les colonnes sont répétées en miroir vertical (raccords sans coupure). Réglages PUITS_PAROIS, PUITS_PAROI_LARGEUR, PUITS_EAU,
+  // PUITS_EAU_VITESSE dans src/config.js (0 coupe). Sans les images : rien n'est dessiné.
+  const PAS_PAROI = 8;
+  // Segments de paroi : y0 = début (le segment va jusqu'au suivant), v = variante (1, 2 ou 3 = colonne à planches).
+  const SEGMENTS_PAROI = [{ y0: 0, v: 1 }, { y0: 350, v: 2 }, { y0: 700, v: 1 }, { y0: 1050, v: 2 }, { y0: 1350, v: 3 }, { y0: 1700, v: 1 }];
+  // Filets d'eau : y = haut, h = hauteur dessinée, cote = 'g' (paroi gauche) ou 'd' (paroi droite)
+  const EAU_PUITS = [
+    { y: 230,  h: 380, cote: 'g' }, { y: 640,  h: 340, cote: 'd' }, { y: 1020, h: 400, cote: 'g' },
+    { y: 1400, h: 360, cote: 'd' }, { y: 1750, h: 340, cote: 'g' }
+  ];
+  let mursPuits = null;               // { g: [...], d: [...] } abscisse des parois tous les PAS_PAROI px depuis ZONE_PUITS.y0
+
+  function profilMurs() {
+    const n = Math.ceil((ZONE_PUITS.y1 - ZONE_PUITS.y0) / PAS_PAROI) + 1, g = [], d = [];
+    for (let i = 0; i < n; i++) {
+      const p = parois(ZONE_PUITS.y0 + i * PAS_PAROI + 1);
+      g.push(p ? p[0] : null); d.push(p ? p[1] : null);
+    }
+    for (const t of [g, d]) {                          // trous éventuels : on recopie la valeur voisine ; puis lissage ±2 échantillons
+      for (let i = 0; i < n; i++) if (t[i] === null) t[i] = t[i - 1] !== undefined && t[i - 1] !== null ? t[i - 1] : null;
+      for (let i = n - 1; i >= 0; i--) if (t[i] === null) t[i] = t[i + 1];
+      const brut = t.slice();
+      for (let i = 0; i < n; i++) {
+        let somme = 0, nb = 0;
+        for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { somme += brut[j]; nb++; }
+        t[i] = somme / nb;
+      }
+    }
+    return g[0] === null ? null : { g, d };
+  }
+  const murAt = (tab, y) => { const t = (y - ZONE_PUITS.y0) / PAS_PAROI, i = Math.min(tab.length - 2, Math.max(0, Math.floor(t))); return tab[i] + (tab[i + 1] - tab[i]) * (t - i); };
+
+  function dessinerParoisPuits(ctx, cam) {
+    if (!mursPuits) mursPuits = profilMurs() || false;
+    if (!mursPuits) return;
+    const W = CONFIG.PUITS_PAROI_LARGEUR, haut = cam.y - PAS_PAROI, bas = cam.y + CONFIG.H + PAS_PAROI;
+    SEGMENTS_PAROI.forEach((seg, i) => {
+      const img = images['paroi_puits_' + seg.v + '.png'];
+      if (!img) return;
+      const fin = (i + 1 < SEGMENTS_PAROI.length ? SEGMENTS_PAROI[i + 1].y0 + 24 : 2050);   // recouvre le segment suivant de 24 px ; s'arrête avant l'ouverture du puits dans la chambre (le contour s'écarte brusquement)
+      const k = img.width / W, hauteurSrc = PAS_PAROI * k;
+      const debut = Math.max(seg.y0, Math.floor(haut / PAS_PAROI) * PAS_PAROI);
+      for (let y = debut; y < Math.min(fin, bas); y += PAS_PAROI) {
+        const v0 = ((y - seg.y0) * k) % (2 * img.height);
+        const v = v0 > img.height ? 2 * img.height - v0 - hauteurSrc : v0;             // miroir vertical : raccord continu
+        const sy = Math.max(0, Math.min(img.height - hauteurSrc, v));
+        ctx.globalAlpha = Math.min(1, CONFIG.PUITS_PAROIS) * (i > 0 && y - seg.y0 < 24 ? (y - seg.y0 + PAS_PAROI) / 32 : 1);
+        for (const cote of ['g', 'd']) {
+          const x = murAt(mursPuits[cote], y + PAS_PAROI / 2);
+          if (cote === 'g') ctx.drawImage(img, 0, sy, img.width, hauteurSrc, x - 0.45 * W, y, W, PAS_PAROI + 0.5);
+          else {                                                                       // paroi droite : image retournée
+            ctx.save(); ctx.translate(x + 0.45 * W, y); ctx.scale(-1, 1);
+            ctx.drawImage(img, 0, sy, img.width, hauteurSrc, 0, 0, W, PAS_PAROI + 0.5);
+            ctx.restore();
+          }
+        }
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function dessinerEauPuits(ctx, cam, t) {
+    const img = images['eau_puits.png'];
+    if (!img || !mursPuits) return;
+    const L = 110, Ht = img.height * L / img.width, ligne = 12;           // largeur dessinée, hauteur d'une copie, hauteur d'une rangée
+    for (const e of EAU_PUITS) {
+      if (e.y > cam.y + CONFIG.H || e.y + e.h < cam.y) continue;
+      const x = e.cote === 'g' ? murAt(mursPuits.g, e.y + e.h / 2) + 8 : murAt(mursPuits.d, e.y + e.h / 2) - 8 - L;
+      const decal = t * 30 * CONFIG.PUITS_EAU_VITESSE + e.y;            // défilement vers le bas (px par seconde)
+      for (let r = 0; r < e.h; r += ligne) {
+        const y = e.y + r;
+        if (y > cam.y + CONFIG.H || y + ligne < cam.y) continue;
+        let v = (r - decal) % (2 * Ht); if (v < 0) v += 2 * Ht;           // copies répétées en miroir : le filet reste continu
+        const vv = v > Ht ? 2 * Ht - v - ligne : v;
+        const fondu = Math.min(1, r / 48, (e.h - r) / 48);              // fondu en haut et en bas du filet
+        ctx.globalAlpha = Math.max(0, fondu) * 0.85 * Math.min(1, CONFIG.PUITS_EAU);
+        const sy = Math.max(0, Math.min(Ht - ligne, vv)) * img.width / L;
+        ctx.drawImage(img, 0, sy, img.width, ligne * img.width / L, x, y, L, ligne + 0.5);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // À appeler dans le repère du monde, juste après drawRoom (avant les bords de roche, les objets, les plateformes et le singe).
   function dessinerPuits(ctx, cam, room) {
     const Z = ZONE_PUITS;
@@ -760,6 +846,8 @@ const Decor = (() => {
     const t = performance.now() / 1000;
     ctx.save();
     ctx.clip(room.chemin, 'evenodd');
+    if (CONFIG.PUITS_PAROIS > 0) dessinerParoisPuits(ctx, cam);     // parois peintes, puis filets d'eau, puis cadres et chaînes
+    if (CONFIG.PUITS_EAU > 0) dessinerEauPuits(ctx, cam, t);
     // plan lointain d'abord, puis plan proche
     for (const plan of [2, 1]) {
       for (const s of spritesPuits.liste) {
