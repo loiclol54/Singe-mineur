@@ -8,17 +8,51 @@ const Ambiance = (() => {
   // 4 traits superposés [largeur, opacité] ; seule la moitié intérieure du trait est visible.
   const PASSES_OMBRE = [[90, 0.10], [56, 0.14], [30, 0.20], [14, 0.28]];
 
+  // Chemin du contour réduit aux segments proches de l'écran (marge MARGE_OMBRE), reconstruit à chaque image :
+  // les traits ne parcourent plus tout le contour de la salle.
+  const MARGE_OMBRE = 100;
+  function cheminVisible(room, x0, y0, x1, y1) {
+    const chemin = new Path2D();
+    for (const boucle of room.outline) {
+      const n = boucle.length;
+      const vis = i => {                                        // le segment i va du point i au point i + 1
+        const [ax, ay] = boucle[i], [bx, by] = boucle[(i + 1) % n];
+        return Math.max(ax, bx) >= x0 && Math.min(ax, bx) <= x1 && Math.max(ay, by) >= y0 && Math.min(ay, by) <= y1;
+      };
+      const v = new Array(n);
+      let depart = -1;
+      for (let i = 0; i < n; i++) { v[i] = vis(i); if (!v[i] && depart < 0) depart = (i + 1) % n; }
+      if (depart < 0) {                                          // tout le contour est visible : une boucle fermée
+        boucle.forEach(([x, y], i) => (i ? chemin.lineTo(x, y) : chemin.moveTo(x, y)));
+        chemin.closePath();
+        continue;
+      }
+      // on part d'un segment qui suit un segment invisible : chaque suite de segments visibles forme une ligne continue
+      let enCours = false;
+      for (let k = 0; k < n; k++) {
+        const i = (depart + k) % n;
+        if (!v[i]) { enCours = false; continue; }
+        const [ax, ay] = boucle[i], [bx, by] = boucle[(i + 1) % n];
+        if (!enCours) { chemin.moveTo(ax, ay); enCours = true; }
+        chemin.lineTo(bx, by);
+      }
+    }
+    return chemin;
+  }
+
   // À appeler dans le repère du monde (avec le décalage de la caméra), après drawRoom.
   function ombreContour(ctx, room) {
     if (!CONFIG.OMBRE_CONTOUR || !room.chemin) return;
     const k = CONFIG.OMBRE_CONTOUR / 0.35;
+    const m = ctx.getTransform(), cx = -m.e, cy = -m.f;       // position de la caméra (le repère est un simple décalage)
+    const trait = cheminVisible(room, cx - MARGE_OMBRE, cy - MARGE_OMBRE, cx + L + MARGE_OMBRE, cy + H + MARGE_OMBRE);
     ctx.save();
     ctx.clip(room.chemin, 'evenodd');
     ctx.lineJoin = 'round';
     for (const [largeur, opacite] of PASSES_OMBRE) {
       ctx.lineWidth = largeur;
       ctx.strokeStyle = 'rgba(6, 4, 3, ' + Math.min(1, opacite * k) + ')';
-      ctx.stroke(room.chemin);
+      ctx.stroke(trait);
     }
     ctx.restore();
   }

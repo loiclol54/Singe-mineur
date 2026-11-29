@@ -57,22 +57,46 @@ const Decor = (() => {
   let segments = null;          // précalcul : un segment par couple de points consécutifs du contour
   let bandeCv = null, bandeProf = 0;   // bande remise à la bonne taille une fois pour toutes (dessin 1:1)
 
+  // Les segments consécutifs presque alignés sont regroupés en une seule tranche (moins d'appels de dessin) :
+  // écart d'angle < ANGLE_GROUPE par rapport au premier segment du groupe, longueur cumulée <= LONGUEUR_GROUPE.
+  const ANGLE_GROUPE = 3 * Math.PI / 180, LONGUEUR_GROUPE = 64;
   function preparerSegments(room) {
     const pts = room.outline[0], n = pts.length;
-    segments = [];
+    const unitaires = [];
     let u = 0;                                   // position cumulée le long du contour (pour le motif)
     for (let i = 0; i < n; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n];
       const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
       if (len < 0.01) continue;
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-      segments.push({
-        x0, y0, tx: dx / len, ty: dy / len, len, u,
-        dedans: mx >= 0 && mx <= room.width && my >= 0 && my <= room.height,   // jamais hors de la salle
-        minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1)
+      unitaires.push({
+        x0, y0, x1, y1, tx: dx / len, ty: dy / len, len, u,
+        dedans: mx >= 0 && mx <= room.width && my >= 0 && my <= room.height   // jamais hors de la salle
       });
       u += len;
     }
+    segments = [];
+    let groupe = null, premier = null;
+    const fermer = () => {
+      if (!groupe) return;
+      const dx = groupe.x1 - groupe.x0, dy = groupe.y1 - groupe.y0, len = Math.hypot(dx, dy);
+      groupe.tx = dx / len; groupe.ty = dy / len; groupe.len = len;       // direction de la corde du groupe
+      segments.push(groupe); groupe = null;
+    };
+    for (const g of unitaires) {
+      if (groupe && g.dedans === groupe.dedans && groupe.len + g.len <= LONGUEUR_GROUPE &&
+          Math.acos(Math.max(-1, Math.min(1, g.tx * premier.tx + g.ty * premier.ty))) < ANGLE_GROUPE) {
+        groupe.x1 = g.x1; groupe.y1 = g.y1; groupe.len += g.len;
+        groupe.minx = Math.min(groupe.minx, g.x0, g.x1); groupe.maxx = Math.max(groupe.maxx, g.x0, g.x1);
+        groupe.miny = Math.min(groupe.miny, g.y0, g.y1); groupe.maxy = Math.max(groupe.maxy, g.y0, g.y1);
+      } else {
+        fermer();
+        premier = g;
+        groupe = { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, tx: g.tx, ty: g.ty, len: g.len, u: g.u, dedans: g.dedans,
+                   minx: Math.min(g.x0, g.x1), maxx: Math.max(g.x0, g.x1), miny: Math.min(g.y0, g.y1), maxy: Math.max(g.y0, g.y1) };
+      }
+    }
+    fermer();
   }
 
   function preparerBande(img) {
@@ -94,12 +118,14 @@ const Decor = (() => {
     preparerBande(img);
     const W = bandeCv.width, H = bandeCv.height, dy = -CONFIG.BORD_DECALAGE;
     const marge = H + 20, g0x = cam.x - marge, g1x = cam.x + CONFIG.W + marge, g0y = cam.y - marge, g1y = cam.y + CONFIG.H + marge;
+    const m = ctx.getTransform();                              // repère de départ (décalage de la caméra), restauré à la fin
     ctx.save();
     ctx.globalAlpha = CONFIG.BORD_OPACITE;
     for (const g of segments) {
       if (!g.dedans || g.maxx < g0x || g.minx > g1x || g.maxy < g0y || g.miny > g1y) continue;   // visibles seulement
-      ctx.save();
-      ctx.transform(g.tx, g.ty, g.ty, -g.tx, g.x0, g.y0);      // x : le long du contour ; y : vers la roche
+      // même repère que transform(tx, ty, ty, -tx, x0, y0) : x le long du contour ; y vers la roche (sans save/restore)
+      ctx.setTransform(m.a * g.tx + m.c * g.ty, m.b * g.tx + m.d * g.ty, m.a * g.ty - m.c * g.tx, m.b * g.ty - m.d * g.tx,
+                       m.a * g.x0 + m.c * g.y0 + m.e, m.b * g.x0 + m.d * g.y0 + m.f);
       const longueur = g.len + 2;                                 // 1 px de recouvrement de chaque côté : pas de fente
       let su = (g.u - 1) % W; if (su < 0) su += W;                // tranche du motif qui correspond à ce segment
       if (su + longueur <= W) ctx.drawImage(bandeCv, su, 0, longueur, H, -1, dy, longueur, H);
@@ -108,7 +134,6 @@ const Decor = (() => {
         ctx.drawImage(bandeCv, su, 0, reste, H, -1, dy, reste, H);
         ctx.drawImage(bandeCv, 0, 0, longueur - reste, H, -1 + reste, dy, longueur - reste, H);
       }
-      ctx.restore();
     }
     ctx.restore();
   }
@@ -149,12 +174,17 @@ const Decor = (() => {
   }
 
   // --- Roche : motif répété collé au monde
+  // La tuile est mise une seule fois à sa taille finale (640 × ECHELLE_ROCHE) : le motif est ensuite posé à l'échelle 1.
   let motifRoche = null;
   function dessinerRoche(ctx, cam) {
     const img = images['roche.png'];
     if (img && !motifRoche) {
-      motifRoche = ctx.createPattern(img, 'repeat');
-      if (motifRoche.setTransform) motifRoche.setTransform(new DOMMatrix().scale(ECHELLE_ROCHE));
+      const t = document.createElement('canvas');
+      t.width = Math.round(img.width * ECHELLE_ROCHE); t.height = Math.round(img.height * ECHELLE_ROCHE);
+      const g = t.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, t.width, t.height);
+      motifRoche = ctx.createPattern(t, 'repeat');
     }
     ctx.fillStyle = img && motifRoche ? motifRoche : '#6b5236';
     ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
@@ -348,8 +378,10 @@ const Decor = (() => {
     return cv;
   }
 
-  // Tuile du mur de fond : la roche peinte de la salle (roche.png), réduite et teintée froid (fabriquée une seule fois).
+  // Tuile du mur de fond : la roche peinte de la salle (roche.png), réduite et teintée froid, répétée 2 × 2, puis la brume
+  // (fond_mur.png) fusionnée par-dessus à l'opacité OPACITE_BRUME (fabriquée une seule fois, refaite si l'opacité change).
   const MUR_ECHELLE = 0.5, MUR_TEINTE = '#2a3347', MUR_TEINTE_FORCE = 0.75, MUR_ASSOMBRI = 0.2;
+  let murOpaciteBrume = null;
   function fabriquerMur() {
     const roche = images['roche.png'];
     if (!roche) return null;
@@ -361,7 +393,17 @@ const Decor = (() => {
     g.globalCompositeOperation = 'source-atop';
     g.globalAlpha = MUR_TEINTE_FORCE; g.fillStyle = MUR_TEINTE; g.fillRect(0, 0, cv.width, cv.height);
     g.globalAlpha = MUR_ASSOMBRI; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
-    return cv;
+    const brume = images['fond_mur.png'];
+    murOpaciteBrume = CONFIG.OPACITE_BRUME;
+    if (!brume) return cv;
+    const t = document.createElement('canvas');                       // 2 × 2 répétitions de la roche + la brume à 2 × la taille
+    t.width = t.height = cv.width * 2;
+    const h = t.getContext('2d');
+    h.imageSmoothingQuality = 'high';
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) h.drawImage(cv, i * cv.width, j * cv.width);
+    h.globalAlpha = murOpaciteBrume;
+    h.drawImage(brume, 0, 0, t.width, t.height);
+    return t;
   }
 
   // À appeler dans le repère du monde, à l'intérieur de la grotte.
@@ -386,6 +428,7 @@ const Decor = (() => {
   // est prolongée de EXTRUSION_COUCHE px sous le sol (ou au-dessus du plafond) par outils/preparer_images.py : la masse de
   // roche continue sous le sol, donc aucune fente n'apparaît quand la caméra bouge et que la parallaxe décale la couche.
   const EXTRUSION_COUCHE = 400;    // même valeur que EXTRUSION dans outils/preparer_images.py
+  const EXTRUSION_IGNOREE = 140;   // px du prolongement (les plus éloignés de la surface) qu'on ne dessine pas
   const TRANCHE = 32;              // la bande est dessinée en tranches verticales de 32 px (pour le fondu des extrémités)
   const FONDU_EXTREMITE = 150;     // largeur du fondu aux extrémités des bandes qui ne finissent pas contre un mur
   // Une bande n'est alignée avec le vrai sol (ou plafond) qu'à sa caméra de référence. Quand la caméra s'en éloigne, la parallaxe la
@@ -451,28 +494,45 @@ const Decor = (() => {
       const present = borne(1 - (decalage - TOLERANCE_VERTICALE) / FONDU_VERTICAL, 0, 1);   // disparaît quand elle n'est plus alignée
       if (present <= 0) continue;
       const fg = b.fondu && b.fondu.gauche, fd = b.fondu && b.fondu.droite;
+      // Lignes de l'image réellement dessinées : seulement celles qui sont à l'écran, et sans les EXTRUSION_IGNOREE px les plus
+      // éloignés du prolongement (déjà presque transparents ; cachés par la roche tant que la bande reste alignée).
+      const ignore = Math.round(EXTRUSION_IGNOREE * couche.echelle);
+      const l0 = b.type === 'plafond' ? ignore : 0, l1 = b.type === 'sol' ? t.h - ignore : t.h;
+      const sy0 = Math.max(l0, -haut), sy1 = Math.min(l1, CONFIG.H - haut);   // haut : position à l'écran (sans ry)
+      if (sy1 <= sy0) continue;
+      const dy = ry + haut + sy0, hh = sy1 - sy0;
       ctx.save();
-      for (let a = Math.max(ax, 0); a < Math.min(bx, CONFIG.W); a += TRANCHE) {
-        const l = Math.min(TRANCHE, Math.min(bx, CONFIG.W) - a);
+      // La bande est découpée en tranches de 32 px ; les tranches voisines de même opacité (partie centrale) sont dessinées
+      // d'un seul tenant, donc le fondu n'a plus de tranches que sur les 150 px des extrémités.
+      const fin = Math.min(bx, CONFIG.W);
+      let debut = -1, alphaCourant = 0;
+      const vider = fin2 => {
+        if (debut < 0) return;
+        ctx.globalAlpha = alphaCourant;
+        let su = (debut - ax) % t.w, reste = fin2 - debut, dx = debut;
+        while (reste > 0) {                                           // un bloc peut chevaucher la fin du motif
+          const n = Math.min(reste, t.w - su);
+          ctx.drawImage(t.cv, su, sy0, n, hh, rx + dx, dy, n, hh);
+          reste -= n; dx += n; su = 0;
+        }
+        debut = -1;
+      };
+      for (let a = Math.max(ax, 0); a < fin; a += TRANCHE) {
+        const l = Math.min(TRANCHE, fin - a);
         const milieu = a + l / 2;
         let alpha = opacite * present;                                // fondu aux extrémités qui ne finissent pas contre un mur
         if (fg) alpha *= borne((milieu - ax) / FONDU_EXTREMITE, 0, 1);
         if (fd) alpha *= borne((bx - milieu) / FONDU_EXTREMITE, 0, 1);
-        if (alpha <= 0.004) continue;
-        ctx.globalAlpha = alpha;
-        let su = (a - ax) % t.w;                                      // colonne de départ dans le motif répété
-        let reste = l, dx = a;
-        while (reste > 0) {                                           // une tranche peut chevaucher la fin du motif
-          const n = Math.min(reste, t.w - su);
-          ctx.drawImage(t.cv, su, 0, n, t.h, rx + dx, ry + haut, n, t.h);
-          reste -= n; dx += n; su = 0;
-        }
+        if (alpha <= 0.004) { vider(a); continue; }
+        if (debut >= 0 && Math.abs(alpha - alphaCourant) > 1e-9) vider(a);
+        if (debut < 0) { debut = a; alphaCourant = alpha; }
       }
+      vider(fin);
       ctx.restore();
     }
   }
 
-  // Mur de fond : roche peinte de la salle teintée froid, puis la brume (fond_mur.png), puis boisages et couches de profondeur.
+  // Mur de fond : roche peinte de la salle teintée froid + brume (fond_mur.png) fusionnées en une tuile, puis boisages et couches de profondeur.
   // Sans roche.png : fond_mur.png seul ; sans aucune des deux : dégradé sombre.
   // Appelée par drawRoom (room.js), à l'intérieur du contour de la grotte. Même parallaxe (PARALLAX_FOND) pour les deux.
   function dessinerFond(ctx, cam, room) {
@@ -483,15 +543,15 @@ const Decor = (() => {
       ctx.fillStyle = motif;
       ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
     };
-    if (!('mur' in tuiles)) tuiles.mur = fabriquerMur();               // null tant que roche.png n'est pas chargée
-    const mur = tuiles.mur, brume = images['fond_mur.png'];
-    if (mur) pose('mur', mur);
-    if (brume) {
-      ctx.save();
-      if (mur) ctx.globalAlpha = CONFIG.OPACITE_BRUME;                 // brume légère par-dessus la roche
-      pose('fond_mur', brume);
-      ctx.restore();
+    const brume = images['fond_mur.png'];
+    // le mur contient déjà la brume : on le refait si roche.png arrive ou si l'opacité de la brume change
+    if (!('mur' in tuiles) || (tuiles.mur && brume && murOpaciteBrume !== CONFIG.OPACITE_BRUME)) {
+      tuiles.mur = fabriquerMur();                                    // null tant que roche.png n'est pas chargée
+      delete motifs.mur;
     }
+    const mur = tuiles.mur;
+    if (mur) pose('mur', mur);
+    else if (brume) pose('fond_mur', brume);                          // sans roche.png : la brume seule
     if (!mur && !brume) {
       const g = ctx.createLinearGradient(0, cam.y, 0, cam.y + CONFIG.H);
       g.addColorStop(0, '#15151d'); g.addColorStop(1, '#241b16');

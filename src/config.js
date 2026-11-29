@@ -38,7 +38,7 @@ const CONFIG = {
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)
-  SINGE_LUEUR: 0.30,       // lueur chaude douce derrière le singe, comme une lampe de mineur : opacité au centre (0 = coupée)
+  SINGE_LUEUR: 0,          // lueur chaude douce derrière le singe, comme une lampe de mineur : opacité au centre (0 = coupée)
   SINGE_LUEUR_RAYON: 62,   // rayon (px) de la lueur
   SINGE_LUEUR_COULEUR: '255, 205, 140',   // couleur de la lueur (rouge, vert, bleu)
   SINGE_LISERE: 0,         // liseré DUR autour du singe : épaisseur en px (0 = coupé ; 2 donne un effet « autocollant »)
