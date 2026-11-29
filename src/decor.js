@@ -42,7 +42,7 @@ const Decor = (() => {
   charger('fond_mur.png', false);
   charger('bois_planches.png', false);
   charger('plateforme.png', false);
-  for (const nom of ['paroi_puits_1', 'paroi_puits_2', 'paroi_puits_3', 'eau_puits', 'transition_puits']) charger(nom + '.png', false);
+  for (const nom of ['paroi_puits_1', 'paroi_puits_2', 'paroi_puits_3', 'eau_puits']) charger(nom + '.png', false);
   for (const nom of ['couche_lointaine_sol', 'couche_lointaine_plafond', 'couche_moyenne_sol', 'couche_moyenne_plafond']) charger(nom + '.png', false);
   charger('roche.png', false);
   charger('bord_roche.png', false);
@@ -487,6 +487,29 @@ const Decor = (() => {
     return { cv, w, h, ext: Math.round(EXTRUSION_COUCHE * s) };
   }
 
+  // Poutre collée à une bande « plafond » (embouchure du puits) : elle est posée sur la ligne d'ancrage de la bande, avec la même
+  // parallaxe, donc elle cache toujours exactement la ligne où commence le dessin de la couche, quelle que soit la caméra.
+  // Image plateforme.png (couleur unie sans elle), teintée comme la couche ; bouts estompés. Réglages COUCHE_POUTRE* dans src/config.js.
+  function fabriquerPoutreCouche(couche, e) {
+    const img = images['plateforme.png'] || null, M = 4;
+    const x0 = CONFIG.COUCHE_OUVERTURE_X0 - 80, w = Math.round(CONFIG.COUCHE_OUVERTURE_X1 + 80 - x0), h = e + 2 * M;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    bandeBoisPuits(g, img, 0, M, w, e, false);
+    const deg = g.createLinearGradient(0, M, 0, M + e);                // dessus clair, dessous sombre
+    deg.addColorStop(0, 'rgba(255, 225, 165, 0.3)'); deg.addColorStop(0.4, 'rgba(255, 225, 165, 0)'); deg.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+    g.fillStyle = deg; g.fillRect(0, M, w, e);
+    g.lineWidth = 3; g.strokeStyle = '#21160d'; g.strokeRect(-2, M, w + 4, e);   // contour brun très sombre
+    g.globalCompositeOperation = 'source-atop';                       // même teinte que la couche
+    g.globalAlpha = couche.force; g.fillStyle = couche.teinte; g.fillRect(0, 0, w, h);
+    if (couche.brume) { g.globalAlpha = couche.brume; g.fillStyle = '#8c9bb5'; g.fillRect(0, 0, w, h); }
+    g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1;   // bouts estompés sur 80 px
+    const f = g.createLinearGradient(0, 0, w, 0);
+    f.addColorStop(0, 'rgba(0, 0, 0, 0)'); f.addColorStop(80 / w, 'rgba(0, 0, 0, 1)'); f.addColorStop(1 - 80 / w, 'rgba(0, 0, 0, 1)'); f.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = f; g.fillRect(0, 0, w, h);
+    return { cv, x0, w, h, e, M };
+  }
+
   // À appeler dans le repère du monde, à l'intérieur de la grotte. Sans les images : rien n'est dessiné.
   function dessinerCouche(ctx, cam, room, couche) {
     const opacite = couche.opacite();
@@ -570,6 +593,21 @@ const Decor = (() => {
       }
       vider(fin);
       ctx.restore();
+      // poutre sur la ligne d'ancrage du plafond, dans la zone de l'embouchure du puits (même parallaxe que la couche)
+      if (t2 && CONFIG.COUCHE_POUTRE > 0) {
+        const centre = (CONFIG.COUCHE_OUVERTURE_X0 + CONFIG.COUCHE_OUVERTURE_X1) / 2;
+        let fac = opacite * present * Math.min(1, CONFIG.COUCHE_POUTRE);          // la poutre suit la présence de la bande
+        if (fg) fac *= borne((centre - (rx + ax)) / FONDU_EXTREMITE, 0, 1);
+        if (fd) fac *= borne(((rx + bx) - centre) / FONDU_EXTREMITE, 0, 1);
+        const e = couche.nom === 'couche_1' ? CONFIG.COUCHE_POUTRE_EPAISSEUR_1 : CONFIG.COUCHE_POUTRE_EPAISSEUR_2;
+        if (fac > 0.01 && e > 0) {
+          const cleP = 'poutre|' + cle + '|' + (images['plateforme.png'] ? 1 : 0) + '|' + e + '|' + CONFIG.COUCHE_OUVERTURE_X0 + '|' + CONFIG.COUCHE_OUVERTURE_X1;
+          let sp = tuiles[cleP];
+          if (sp === undefined) sp = tuiles[cleP] = fabriquerPoutreCouche(couche, e);
+          const py = ry + ay - e + 10 - sp.M;                                       // haut de la poutre ≈ e − 10 px au-dessus de la ligne
+          if (py < ry + CONFIG.H && py + sp.h > ry) { ctx.globalAlpha = fac; ctx.drawImage(sp.cv, sp.x0, py); ctx.globalAlpha = 1; }
+        }
+      }
     }
   }
 
@@ -873,32 +911,11 @@ const Decor = (() => {
     ctx.globalAlpha = 1;
   }
 
-  // --- Transition peinte à l'embouchure du puits (image transition_puits.png : stalactites, racines et brume qui pendent et
-  // s'estompent vers le haut) : cache la limite entre le puits et la grande chambre. Réglages PUITS_TRANSITION, PUITS_TRANSITION_LARGEUR,
-  // PUITS_TRANSITION_Y dans src/config.js (opacité à 0 : coupée). Sans l'image : rien n'est dessiné.
-  let spriteTransition = null;       // image teintée une seule fois (couleur du plafond de la grotte)
-  function dessinerTransitionPuits(ctx) {
-    const img = images['transition_puits.png'];
-    if (!img) return;
-    if (!spriteTransition) {
-      const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
-      const g = cv.getContext('2d');
-      g.drawImage(img, 0, 0);
-      g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.25; g.fillStyle = '#2b3446'; g.fillRect(0, 0, cv.width, cv.height);   // teinte bleu-gris froid
-      spriteTransition = cv;
-    }
-    const p = parois(CONFIG.PUITS_TRANSITION_Y + 60);
-    const centre = p ? (p[0] + p[1]) / 2 : 1925, L = CONFIG.PUITS_TRANSITION_LARGEUR, H = L * img.height / img.width;
-    ctx.globalAlpha = Math.min(1, CONFIG.PUITS_TRANSITION);
-    ctx.drawImage(spriteTransition, centre - L / 2, CONFIG.PUITS_TRANSITION_Y, L, H);
-    ctx.globalAlpha = 1;
-  }
-
   // À appeler dans le repère du monde, juste après drawRoom (avant les bords de roche, les objets, les plateformes et le singe).
   function dessinerPuits(ctx, cam, room) {
     const Z = ZONE_PUITS;
     if (!room.chemin || typeof SALLE1 === 'undefined' || !SALLE1.outline) return;
-    if (cam.x > Z.x1 || cam.x + CONFIG.W < Z.x0 || cam.y > Z.y1 + 100 || cam.y + CONFIG.H < Z.y0) return;   // +100 : la transition dépasse un peu sous la zone
+    if (cam.x > Z.x1 || cam.x + CONFIG.W < Z.x0 || cam.y > Z.y1 || cam.y + CONFIG.H < Z.y0) return;
     const img = images['plateforme.png'] || null;
     const cle = (img ? 1 : 0) + '|' + CONFIG.PUITS_CADRES;
     if (!spritesPuits || spritesPuits.cle !== cle) {
@@ -926,7 +943,6 @@ const Decor = (() => {
         ctx.globalAlpha = 1;
       }
     }
-    if (CONFIG.PUITS_TRANSITION > 0) dessinerTransitionPuits(ctx);   // brume, racines et stalactites à l'embouchure
     // profondeur : le puits s'assombrit vers le bas (puis s'éclaircit en débouchant dans la chambre) ; lumière froide en haut
     const larg = Z.x1 - Z.x0, haut = Z.y1 - Z.y0;
     if (CONFIG.PUITS_PROFONDEUR > 0) {

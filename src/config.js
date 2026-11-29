@@ -44,10 +44,10 @@ const CONFIG = {
   COUCHE_OUVERTURE_X0: 1550,   // zone de l'embouchure du puits (abscisses de la salle) : début
   COUCHE_OUVERTURE_X1: 2250,   // fin
   COUCHE_OUVERTURE_RACCORD: 120, // largeur (px) du raccord progressif de chaque côté de la zone
+  COUCHE_POUTRE: 1,        // poutre collée aux couches plafond, qui cache leur ligne à l'embouchure du puits (opacité, 0 = coupée)
+  COUCHE_POUTRE_EPAISSEUR_1: 24, // épaisseur (px) de la poutre de la couche lointaine
+  COUCHE_POUTRE_EPAISSEUR_2: 34, // épaisseur (px) de la poutre de la couche moyenne
   COUCHE_FONDU_PLAFOND: 260, // longueur (px) du fondu au-dessus du plafond des couches de profondeur (visible à l'embouchure du puits ; 0 = ancien rendu)
-  PUITS_TRANSITION: 1,     // opacité de la transition peinte à l'embouchure du puits (0 = coupée)
-  PUITS_TRANSITION_LARGEUR: 1000, // largeur (px) de l'image de transition ; sa hauteur suit les proportions
-  PUITS_TRANSITION_Y: 2000,      // y du haut de l'image de transition (embouchure du puits ≈ 2100)
   PUITS_PAROIS: 1,         // opacité des parois de roche peintes du puits (0 = cachées)
   PUITS_PAROI_LARGEUR: 120, // largeur dessinée (px) des parois : environ la moitié dépasse dans la roche, hors de la vue
   PUITS_EAU: 1,            // opacité des filets d'eau du puits (0 = cachés)
