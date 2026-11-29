@@ -19,7 +19,9 @@ function step() {
 }
 
 function draw() {
-  ctx.clearRect(0, 0, CONFIG.W, CONFIG.H);
+  ctx.clearRect(0, 0, CONFIG.ECRAN_W, CONFIG.ECRAN_H);
+  ctx.save();
+  ctx.scale(CONFIG.ZOOM, CONFIG.ZOOM);     // zoom : la vue W × H (pixels de salle) remplit tout le canvas
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawRoom(ctx, ROOM, cam);
@@ -34,6 +36,7 @@ function draw() {
   SingeLisibilite.dessinerAutoeclairage(ctx, cam);
   Ambiance.faisceaux(ctx, cam, ROOM);
   Ambiance.vignette(ctx);
+  ctx.restore();                           // fin du zoom : le texte de debug garde sa taille à l'écran
   ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
   if (modeTest) ctx.fillText('MODE TEST (vol) : touche T ou bouton Options pour quitter', 12, 48);
   ctx.fillText(Input.state.gamepad ? 'Manette détectée' : 'Clavier (appuie sur un bouton de la manette pour l\'activer)', 12, 24);

@@ -44,7 +44,7 @@ const Ambiance = (() => {
   function ombreContour(ctx, room) {
     if (!CONFIG.OMBRE_CONTOUR || !room.chemin) return;
     const k = CONFIG.OMBRE_CONTOUR / 0.35;
-    const m = ctx.getTransform(), cx = -m.e, cy = -m.f;       // position de la caméra (le repère est un simple décalage)
+    const m = ctx.getTransform(), cx = -m.e / m.a, cy = -m.f / m.d;   // position de la caméra (décalage, éventuellement agrandi par le zoom)
     const trait = cheminVisible(room, cx - MARGE_OMBRE, cy - MARGE_OMBRE, cx + L + MARGE_OMBRE, cy + H + MARGE_OMBRE);
     ctx.save();
     ctx.clip(room.chemin, 'evenodd');

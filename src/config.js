@@ -1,6 +1,8 @@
 // Réglages du jeu : modifie ces valeurs pour changer la sensation.
 const CONFIG = {
-  W: 960, H: 540,          // taille de l'image (pixels logiques)
+  ZOOM: 1.5,               // zoom sur le personnage : 1 = vue d'origine (960 × 540 px de salle), 1,5 = 640 × 360 px de salle, etc.
+  ECRAN_W: 960, ECRAN_H: 540,   // taille de l'image réellement dessinée (le canvas), inchangée
+  W: 960 / 1.5, H: 540 / 1.5,   // taille de la VUE en pixels de salle = ECRAN / ZOOM (à garder cohérente avec ZOOM ci-dessus)
   DT: 1 / 60,              // pas de temps fixe
 
   PLAYER_W: 36, PLAYER_H: 54,
