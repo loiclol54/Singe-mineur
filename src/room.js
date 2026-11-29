@@ -7,12 +7,29 @@ const ROOM = (() => {
     outline: SALLE1.outline, exits: SALLE1.exits,
     solids: [].concat(
       SALLE1.solids,
+      PLATEFORMES,          // escalier de plateformes (src/plateformes.js)
       // murs invisibles autour de la salle (les sorties mènent à d'autres salles, pas encore faites)
       [{ x: -m, y: -m, w: m, h: h + 2 * m }, { x: w, y: -m, w: m, h: h + 2 * m },
        { x: -m, y: -m, w: w + 2 * m, h: m }, { x: -m, y: h, w: w + 2 * m, h: m }]
     )
   };
 })();
+
+// Plateformes et piliers : apparence provisoire, dessinés dans la grotte seulement (la partie qui entre dans la roche ne se voit pas).
+function dessinerPlateformes(ctx, room) {
+  ctx.save();
+  ctx.clip(room.chemin, 'evenodd');
+  ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#3d2d1c';
+  for (const p of PILIERS) {                       // piliers en bois (derrière les dalles)
+    ctx.fillStyle = '#5a4030'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+  for (const p of PLATEFORMES) {                   // dalles brun roche, liseré clair sur le dessus
+    ctx.fillStyle = '#6b5236'; ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = '#8a6a45'; ctx.fillRect(p.x, p.y, p.w, 3);
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+  ctx.restore();
+}
 
 function drawRoom(ctx, room, cam) {
   // rocher (texture ou couleur de remplacement)
@@ -29,6 +46,7 @@ function drawRoom(ctx, room, cam) {
   ctx.clip(room.chemin, 'evenodd');
   Decor.dessinerFond(ctx, cam, room);
   ctx.restore();
+  dessinerPlateformes(ctx, room);
   // contour de la grotte
   ctx.strokeStyle = '#3d2d1c'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
   ctx.stroke(room.chemin);
