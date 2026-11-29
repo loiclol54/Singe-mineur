@@ -148,18 +148,16 @@ const Decor = (() => {
   // L'ordre de la liste est l'ordre de dessin. Sol de la grande chambre : y ≈ 3185.
   // Étai : largeur 150 -> hauteur 280 (sommet à y = 2910) ; ses lanternes sont accrochées à sa traverse.
   const DECOR = [
-    { image: 'rails.png',    x: 250,  y: 3190, largeur: 440, ancrage: 'bas', repetition: 2100 },
+    { image: 'rails.png',    x: 250,  y: 3190, largeur: 160, ancrage: 'bas', repetition: 2100 },
     { image: 'caisses.png',  x: 330,  y: 3190, largeur: 170, ancrage: 'bas' },
-    { image: 'wagonnet.png', x: 1600, y: 3180, largeur: 200, ancrage: 'bas' },
+    { image: 'wagonnet.png', x: 1600, y: 3180, largeur: 100, ancrage: 'bas' },
     { image: 'poutre.png',   x: 700,  y: 3190, largeur: 150, ancrage: 'bas' },
     { image: 'poutre.png',   x: 1300, y: 3190, largeur: 150, ancrage: 'bas' },
     { image: 'poutre.png',   x: 1900, y: 3190, largeur: 150, ancrage: 'bas' },
-    { image: 'poutre.png',   x: 2250, y: 3190, largeur: 150, ancrage: 'bas' },
     // lanternes accrochées aux étais
     { image: 'lanterne.png', x: 750,  y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
     { image: 'lanterne.png', x: 1350, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
     { image: 'lanterne.png', x: 1950, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
-    { image: 'lanterne.png', x: 2300, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
     // puits
     { image: 'lanterne.png', x: 1900, y: 1900, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
     { image: 'lanterne.png', x: 1950, y: 1100, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
