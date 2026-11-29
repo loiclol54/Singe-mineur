@@ -3,9 +3,9 @@
 Dernière mise à jour : 2026-11-29
 
 ## Passation (à mettre à jour à chaque fin de tour)
-- Dernier agent : Claude Code (poutres du puits dans le style du boisage)
-- En cours / à moitié fait : rien. `main` est à jour jusqu'au passage de relais ; le zoom et les plateformes sont seulement sur la branche de travail. À vérifier par Loïc sur téléphone : la fluidité avec le zoom (mesuré plus lent dans un navigateur sans carte graphique : +6,4 ms par image)
-- Prochain pas conseillé : peaufiner le puits (grand fond noir, éventuellement plus de variantes de parois) ; éventuelles autres plateformes ; le puits reste réservé à une future capacité (saut mural / double saut)
+- Dernier agent : Claude Code (salle 1 validée par Loïc ; poutres du puits dans le style du boisage)
+- En cours / à moitié fait : rien, tout est commité et poussé sur `claude/gifted-mayer-m2sa9a`. `main` n'est PAS à jour : le zoom, les plateformes, les rails, le puits et le fondu de l'embouchure sont seulement sur la branche de travail (Loïc décide quand fusionner dans `main`). À vérifier par Loïc sur téléphone : la fluidité (mesures dans un navigateur sans carte graphique : 22 à 40 images/s selon le moment, sans coût mesurable pour les derniers ajouts) et l'aspect des 2 poutres superposées à l'embouchure du puits
+- Prochain pas conseillé (au choix de Loïc) : **salle 2 reliée à la salle 1** (Loïc dessine le contour, conversion avec `outils/dessin_vers_salle.py`, passage par les sorties : haut du puits, gauche au sol, couloir de droite) et **double saut** (donne un rôle au puits). Petites retouches de la salle 1 possibles plus tard : voir « À faire »
 
 ## Lancer le jeu
 Dans le dossier du projet : `python3 -m http.server`, puis ouvrir http://localhost:8000 dans le navigateur.
@@ -85,17 +85,18 @@ Contrôles : flèches ou Q/D + espace ; manette : stick gauche ou croix + ✕.
 
 ## À faire
 - [ ] Allègement : étape B (cuire le décor fixe en grandes tuiles, mémoire à surveiller sur téléphone) et étape C (mode économie automatique) si le jeu reste lent sur téléphone ; lumière : piste restante pour économiser (moins de dégradés, cache du calque)
-- [ ] Rails : couture visible tous les 440 px (traverses coupées ou doublées au raccord) ; à corriger en régénérant l'image avec un motif répétable, ou en ajustant la largeur d'un élément
+- [ ] Rails : couture visible tous les 160 px (rails réduits de 440 à 160 px de large) (traverses coupées ou doublées au raccord) ; à corriger en régénérant l'image avec un motif répétable, ou en ajustant la largeur d'un élément
 - [x] ~~Lueur et singe éclairci~~ : réglé en passant `SINGE_LUEUR` à 0. Historique : avec le PNG éclairci, la lueur douce par défaut (`SINGE_LUEUR` = 0,30) faisait baisser la lisibilité dans les zones sombres. Mesuré : sans lueur le contraste est bien meilleur partout sauf sur un fond chaud (caisses). Pistes : `SINGE_LUEUR` = 0 ou très faible (0,10), ou revenir au singe sombre (`python3 outils/preparer_singe.py assets/player/source/singe_original.png assets/player/singe.png 0`), puis la lampe frontale
 - [ ] Singe : la lueur douce se voit moins sur un fond déjà chaud (caisses orangées) ; le dessin du singe reste sombre (piste : l'éclaircir finement dans l'outil, au point « PNG transparent », puis l'auto-éclairage redeviendra utile) ; idées possibles : lampe frontale animée (petite lumière qui vacille sur le front), ombre de contact au sol
 - [ ] Couches de profondeur : les formations sont identiques toutes les ~720 à 900 px (répétition visible à terme) ; le puits vertical n'a pas encore de couches propres (il garde le mur de fond et le boisage 2) ; le boisage 1 est caché et le boisage 2 à demi-opacité : à décider (garder, retirer ou supprimer le code) après essai sur l'appareil de Loïc
-- [ ] Nouveau premier plan sombre et flou (étape 4 de la feuille de route), couches pour les parois du puits, éditeur de placement
+- [ ] Puits : grand fond noir (dégradé en code) et plus de variantes de parois ; nouveau premier plan sombre et flou (étape 4 de la feuille de route), éditeur de placement
 - [ ] Arrière-plans : la parenté avec la salle est meilleure, mais l'étai du jeu reste plus lumineux et plus texturé (fissures, éclats) que les poteaux du fond (volontairement plus sombres et plus calmes, pour la lisibilité) ; les touffes de mousse ressemblent un peu à des brins d'herbe ; le mur de roche froide est discret sous la brume. Piste si on veut aller plus loin : faire dessiner par ChatGPT des tronçons de poteau, de poutre et de jambe de force dans le style exact des étais, et les assembler par code (à décider avec Loïc)
 - [ ] Bords de roche : le motif se répète toutes les ~316 px (mousse reconnaissable) ; dans les zones non éclairées la bande est très sombre ; piste : une 2e image variante, ou des éléments de bord (stalactites, tas de cailloux)
 - [ ] Relief de la salle 1 discret (parois sombres, contour peu contrasté) : augmenter `AMP_GRANDES` / `AMP_PETITES` dans `outils/ajouter_relief.py` (essai ×2 sans blocage), ou passer à l'étape « bords de roche peints »
 - [ ] Faisceaux de lumière : bords un peu nets, positions estimées (à ajuster dans la liste `FAISCEAUX` de `src/ambiance.js`) ; à vérifier sur téléphone pour la vitesse
 - [ ] Zones sombres (puits, près du gros bloc) : peu de lumière loin des lanternes ; ajuster `OBSCURITE` ou ajouter des lanternes si besoin
-- [ ] Loïc : dessiner les plateformes de la salle 1 et les salles suivantes
+- [x] ~~Plateformes de la salle 1~~ (faites et décorées) ; **salle 1 validée par Loïc**
+- [ ] Loïc : dessiner les salles suivantes (contours)
 - [ ] Salles reliées entre elles (passage par les sorties)
 - [ ] Boutons tactiles pour le téléphone (si souhaité)
 - [ ] Première capacité : double saut
