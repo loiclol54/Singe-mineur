@@ -422,6 +422,23 @@ const drawPlayer = (() => {
     const brush = canvas.getContext('2d', { willReadFrequently: true });
     brush.drawImage(image, 0, 0, canvas.width, canvas.height);
     const pixels = brush.getImageData(0, 0, canvas.width, canvas.height);
+    // Terminé : les 20 pièces sont découpées dans le sprite, avec les articulations de l’illustration.
+    function finish(sprite) {
+      const reference = sourceBones();
+      for (const [parent, end] of [[3, pt(-18, -51)], [5, pt(20, -51)]]) {
+        reference.push([reference[parent][1], end]);
+      }
+      return { sprite, reference, pieces: makePieces(sprite, reference) };
+    }
+    // Image déjà préparée par outils/preparer_singe.py (fond transparent, recadrée) : coins transparents.
+    // Dans ce cas on saute le détourage et le recadrage ; sinon (ancien PNG sur fond blanc) tout se fait ici, comme avant.
+    if (pixels.data[3] === 0 && pixels.data[(canvas.width - 1) * 4 + 3] === 0) {
+      const sprite = document.createElement('canvas');
+      sprite.width = canvas.width;
+      sprite.height = canvas.height;
+      sprite.getContext('2d').drawImage(canvas, 0, 0);
+      return finish(sprite);
+    }
     // Détoure le fond depuis le bord, en préservant les yeux et les reflets clairs.
     const { width, height } = canvas;
     const background = new Uint8Array(width * height);
@@ -477,11 +494,7 @@ const drawPlayer = (() => {
     sprite.width = right - left + 5;
     sprite.height = bottom - top + 5;
     sprite.getContext('2d').drawImage(canvas, 2 - left, 2 - top);
-    const reference = sourceBones();
-    for (const [parent, end] of [[3, pt(-18, -51)], [5, pt(20, -51)]]) {
-      reference.push([reference[parent][1], end]);
-    }
-    return { sprite, reference, pieces: makePieces(sprite, reference) };
+    return finish(sprite);
   }
 
   function drawIllustration(ctx, { sprite, reference, pieces }, current, artMotion) {
