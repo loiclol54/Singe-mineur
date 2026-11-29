@@ -40,6 +40,10 @@ const CONFIG = {
   BORD_PROFONDEUR: 72,     // hauteur (px) de la bande de roche peinte le long du contour
   BORD_DECALAGE: 4,        // la bande déborde de ce nombre de px vers l'intérieur de la grotte
   BORD_OPACITE: 1,         // opacité de la bande (0 = cachée)
+  PLATEFORME_OPACITE: 1,   // opacité des plateformes et piliers en bois (0 = cachés ; les collisions restent)
+  PLATEFORME_OMBRE: 1,     // ombre douce sous les plateformes et piliers (0 = coupée)
+  PLATEFORME_MOUSSE: 1,    // quantité de mousse sur les plateformes concernées (0 = coupée)
+  PLATEFORME_CHAINES: 1,   // longueur des chaînes sous les plateformes concernées (1 = normale, 0 = coupées)
   SINGE_LUEUR: 0,          // lueur chaude douce derrière le singe, comme une lampe de mineur : opacité au centre (0 = coupée)
   SINGE_LUEUR_RAYON: 62,   // rayon (px) de la lueur
   SINGE_LUEUR_COULEUR: '255, 205, 140',   // couleur de la lueur (rouge, vert, bleu)

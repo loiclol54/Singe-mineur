@@ -15,19 +15,154 @@ const ROOM = (() => {
   };
 })();
 
-// Plateformes et piliers : apparence provisoire, dessinés dans la grotte seulement (la partie qui entre dans la roche ne se voit pas).
+// Plateformes et piliers : bois de mine peint (réglages PLATEFORME_* dans src/config.js, champs mousse / chaines / jambe dans src/plateformes.js).
+// Chaque élément est dessiné UNE fois dans un petit canvas (sprite) ; ensuite, un simple drawImage par image.
+// Dessinés dans la grotte seulement (la partie qui entre dans la roche ne se voit pas). Les collisions ne dépendent pas de ce dessin.
+const SPRITES_PLATEFORMES = { cle: null, piliers: [], dalles: [] };
+
+// Petit générateur aléatoire à graine (mêmes plateformes à chaque lancement)
+function aleaPlateforme(graine) {
+  let a = graine >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// Rectangle aux bords légèrement tremblés (±amp px) ; chemin seulement, sans remplir.
+function cheminTremble(g, x, y, w, h, alea, amp) {
+  const pts = [], pas = 14, j = () => (alea() * 2 - 1) * amp;
+  for (let t = 0; t < w; t += pas) pts.push([x + t, y + (t ? j() : 0)]);
+  for (let t = 0; t < h; t += pas) pts.push([x + w + (t ? j() : 0), y + t]);
+  for (let t = 0; t < w; t += pas) pts.push([x + w - t, y + h + (t ? j() : 0)]);
+  for (let t = 0; t < h; t += pas) pts.push([x + (t ? j() : 0), y + h - t]);
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+}
+
+// Fabrique un sprite pour la boîte visuelle (bx, by, bw, bh) ; dessiner(g) travaille en coordonnées de la salle.
+function spritePlateforme(bx, by, bw, bh, dessiner) {
+  const M = 40, cv = document.createElement('canvas');
+  cv.width = Math.ceil(bw + 2 * M); cv.height = Math.ceil(bh + 2 * M);
+  const g = cv.getContext('2d');
+  g.translate(M - bx, M - by);
+  dessiner(g);
+  return { cv, x: bx - M, y: by - M };
+}
+
+function remplirBois(g, bois, rotation, repli) {
+  if (!bois) return repli;                                  // sans la texture : couleur unie
+  const m = g.createPattern(bois, 'repeat');
+  if (m.setTransform) m.setTransform(new DOMMatrix().rotate(rotation).scale(0.3));
+  return m;
+}
+
+function clou(g, x, y) {
+  g.fillStyle = '#241810'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255, 225, 170, 0.55)'; g.beginPath(); g.arc(x - 0.6, y - 0.7, 0.9, 0, 7); g.fill();
+}
+
+function ombrePlateforme(g, trace) {                        // ombre douce posée sur le mur de fond
+  const o = CONFIG.PLATEFORME_OMBRE;
+  if (!(o > 0)) return;
+  g.save();
+  g.shadowColor = 'rgba(0, 0, 0, ' + (0.6 * Math.min(1, o)) + ')'; g.shadowBlur = 12; g.shadowOffsetY = 10;
+  g.fillStyle = '#000'; trace(); g.fill();
+  g.restore();
+}
+
+function fabriquerDalle(p, graine, bois) {
+  const alea = aleaPlateforme(graine);
+  const chaine = p.chaines && CONFIG.PLATEFORME_CHAINES > 0 ? Math.round(44 * CONFIG.PLATEFORME_CHAINES) : 0;
+  return spritePlateforme(p.x - 4, p.y - 12, p.w + 8, p.h + 30 + chaine, g => {
+    const trace = () => cheminTremble(g, p.x, p.y, p.w, p.h, aleaPlateforme(graine + 1), 1);
+    ombrePlateforme(g, trace);
+    // chaînes qui pendent sous la dalle (derrière le bois)
+    if (chaine) {
+      for (const f of p.chaines) {
+        const cx = p.x + f * p.w;
+        for (let y = p.y + p.h - 2, k = 0; y < p.y + p.h + chaine; y += 7, k++) {
+          g.lineWidth = 2; g.strokeStyle = '#25252a'; g.beginPath();
+          g.ellipse(cx, y + 4, k % 2 ? 1.6 : 3, 4.5, 0, 0, 7); g.stroke();
+          g.lineWidth = 0.8; g.strokeStyle = 'rgba(190, 190, 200, 0.45)'; g.beginPath();
+          g.ellipse(cx - 0.4, y + 3.6, k % 2 ? 1.2 : 2.4, 3.8, 0, 3.5, 5.2); g.stroke();
+        }
+      }
+    }
+    // planches
+    trace(); g.fillStyle = remplirBois(g, bois, 90, '#6b5236'); g.fill();
+    g.save(); trace(); g.clip();
+    g.fillStyle = 'rgba(70, 40, 18, 0.30)'; g.fillRect(p.x, p.y, p.w, p.h);                 // teinte brune
+    const deg = g.createLinearGradient(0, p.y, 0, p.y + p.h);                                // dessus clair, dessous sombre
+    deg.addColorStop(0, 'rgba(255, 225, 165, 0.38)'); deg.addColorStop(0.35, 'rgba(255, 225, 165, 0)');
+    deg.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+    g.fillStyle = deg; g.fillRect(p.x, p.y, p.w, p.h);
+    g.fillStyle = 'rgba(255, 220, 160, 0.35)'; g.fillRect(p.x, p.y, p.w, 3);                // liseré du dessus
+    g.fillStyle = 'rgba(25, 15, 8, 0.7)'; g.fillRect(p.x, p.y + p.h / 2 - 0.7, p.w, 1.4);   // joint entre deux planches
+    // joints verticaux irréguliers
+    for (let x = p.x + 30 + alea() * 30; x < p.x + p.w - 20; x += 50 + alea() * 40) g.fillRect(x, p.y + 1, 1.2, p.h / 2 - 1);
+    g.restore();
+    for (let x = p.x + 9; x < p.x + p.w - 6; x += 44) clou(g, x, p.y + 15);                  // clous
+    clou(g, p.x + p.w - 8, p.y + 15);
+    trace(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2b1d11'; g.stroke();   // contour brun très sombre
+    // mousse sur le dessus
+    if (p.mousse && CONFIG.PLATEFORME_MOUSSE > 0) {
+      const n = Math.max(1, Math.round(p.w / 18 * CONFIG.PLATEFORME_MOUSSE * p.mousse));
+      for (let i = 0; i < n; i++) {
+        const x = p.x + 4 + alea() * (p.w - 8), rx = 4 + alea() * 8, ry = 2.5 + alea() * 2.5;
+        g.fillStyle = alea() < 0.5 ? '#4b6a2c' : '#688a3a';
+        g.beginPath(); g.ellipse(x, p.y, rx, ry, 0, Math.PI, 0); g.fill();                   // touffe sur le dessus
+        if (alea() < 0.4) g.fillRect(x - rx * 0.6, p.y, 2, 3 + alea() * 4);                  // petite coulure sur le côté
+      }
+    }
+  });
+}
+
+function fabriquerPilier(p, graine, bois) {
+  const alea = aleaPlateforme(graine);
+  const jambe = p.jambe || 0, L = Math.min(52, p.h * 0.6);
+  const bx = jambe < 0 ? p.x - L : p.x, bw = p.w + (jambe ? L : 0);
+  return spritePlateforme(bx - 4, p.y - 4, bw + 8, p.h + 8, g => {
+    if (jambe) {                                            // jambe de force en biais (du milieu du poteau vers le dessous de la dalle)
+      const ex = jambe > 0 ? p.x + p.w : p.x, fx = ex + jambe * L, e = 9;
+      const trace = () => { g.beginPath(); g.moveTo(ex, p.y + L); g.lineTo(ex, p.y + L - e); g.lineTo(fx - jambe * 2, p.y); g.lineTo(fx, p.y); g.lineTo(fx, p.y + 1); g.closePath(); };
+      ombrePlateforme(g, trace);
+      trace(); g.fillStyle = remplirBois(g, bois, 45 * jambe, '#5a4030'); g.fill();
+      g.fillStyle = 'rgba(60, 35, 15, 0.3)'; g.fill();
+      g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2b1d11'; g.stroke();
+    }
+    const trace = () => cheminTremble(g, p.x, p.y, p.w, p.h, aleaPlateforme(graine + 1), 1);
+    ombrePlateforme(g, trace);
+    trace(); g.fillStyle = remplirBois(g, bois, 0, '#5a4030'); g.fill();
+    g.save(); trace(); g.clip();
+    g.fillStyle = 'rgba(60, 35, 15, 0.32)'; g.fillRect(p.x, p.y, p.w, p.h);
+    const deg = g.createLinearGradient(p.x, 0, p.x + p.w, 0);                                // clair à gauche, sombre à droite
+    deg.addColorStop(0, 'rgba(255, 220, 160, 0.30)'); deg.addColorStop(0.4, 'rgba(255, 220, 160, 0)'); deg.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+    g.fillStyle = deg; g.fillRect(p.x, p.y, p.w, p.h);
+    g.restore();
+    for (const y of [p.y + 4, p.y + p.h - 18]) {            // bandes de fer à rivets
+      if (y + 12 > p.y + p.h) continue;
+      g.fillStyle = '#3a393e'; g.fillRect(p.x - 1, y, p.w + 2, 12);
+      g.fillStyle = 'rgba(200, 200, 215, 0.35)'; g.fillRect(p.x - 1, y, p.w + 2, 2);
+      g.fillStyle = '#1c1b1f'; g.strokeRect(p.x - 1, y, p.w + 2, 12);
+      g.fillStyle = '#9a8f80'; g.beginPath(); g.arc(p.x + 4, y + 6.5, 1.3, 0, 7); g.arc(p.x + p.w - 4, y + 6.5, 1.3, 0, 7); g.fill();
+    }
+    trace(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2b1d11'; g.stroke();
+  });
+}
+
 function dessinerPlateformes(ctx, room) {
+  if (!(CONFIG.PLATEFORME_OPACITE > 0)) return;
+  const cible = SPRITES_PLATEFORMES, bois = (Decor.images || {})['bois_planches.png'] || null;
+  const cle = [bois ? 1 : 0, CONFIG.PLATEFORME_OMBRE, CONFIG.PLATEFORME_MOUSSE, CONFIG.PLATEFORME_CHAINES].join('|');
+  if (cible.cle !== cle) {                                   // préparés une seule fois (refaits si la texture arrive ou si un réglage change)
+    cible.cle = cle;
+    cible.piliers = PILIERS.map((p, i) => fabriquerPilier(p, 100 + i, bois));
+    cible.dalles = PLATEFORMES.map((p, i) => fabriquerDalle(p, 200 + i, bois));
+  }
   ctx.save();
   ctx.clip(room.chemin, 'evenodd');
-  ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#3d2d1c';
-  for (const p of PILIERS) {                       // piliers en bois (derrière les dalles)
-    ctx.fillStyle = '#5a4030'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.strokeRect(p.x, p.y, p.w, p.h);
-  }
-  for (const p of PLATEFORMES) {                   // dalles brun roche, liseré clair sur le dessus
-    ctx.fillStyle = '#6b5236'; ctx.fillRect(p.x, p.y, p.w, p.h);
-    ctx.fillStyle = '#8a6a45'; ctx.fillRect(p.x, p.y, p.w, 3);
-    ctx.strokeRect(p.x, p.y, p.w, p.h);
-  }
+  ctx.globalAlpha = Math.min(1, CONFIG.PLATEFORME_OPACITE);
+  for (const s of cible.piliers) ctx.drawImage(s.cv, s.x, s.y);   // piliers (derrière les dalles)
+  for (const s of cible.dalles) ctx.drawImage(s.cv, s.x, s.y);
   ctx.restore();
 }
 
