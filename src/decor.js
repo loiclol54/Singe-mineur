@@ -42,7 +42,7 @@ const Decor = (() => {
   charger('fond_mur.png', false);
   charger('bois_planches.png', false);
   charger('plateforme.png', false);
-  for (const nom of ['paroi_puits_1', 'paroi_puits_2', 'paroi_puits_3', 'eau_puits']) charger(nom + '.png', false);
+  for (const nom of ['paroi_puits_1', 'paroi_puits_2', 'paroi_puits_3', 'eau_puits', 'transition_puits']) charger(nom + '.png', false);
   for (const nom of ['couche_lointaine_sol', 'couche_lointaine_plafond', 'couche_moyenne_sol', 'couche_moyenne_plafond']) charger(nom + '.png', false);
   charger('roche.png', false);
   charger('bord_roche.png', false);
@@ -841,11 +841,32 @@ const Decor = (() => {
     ctx.globalAlpha = 1;
   }
 
+  // --- Transition peinte à l'embouchure du puits (image transition_puits.png : stalactites, racines et brume qui pendent et
+  // s'estompent vers le haut) : cache la limite entre le puits et la grande chambre. Réglages PUITS_TRANSITION, PUITS_TRANSITION_LARGEUR,
+  // PUITS_TRANSITION_Y dans src/config.js (opacité à 0 : coupée). Sans l'image : rien n'est dessiné.
+  let spriteTransition = null;       // image teintée une seule fois (couleur du plafond de la grotte)
+  function dessinerTransitionPuits(ctx) {
+    const img = images['transition_puits.png'];
+    if (!img) return;
+    if (!spriteTransition) {
+      const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+      const g = cv.getContext('2d');
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.25; g.fillStyle = '#2b3446'; g.fillRect(0, 0, cv.width, cv.height);   // teinte bleu-gris froid
+      spriteTransition = cv;
+    }
+    const p = parois(CONFIG.PUITS_TRANSITION_Y + 60);
+    const centre = p ? (p[0] + p[1]) / 2 : 1925, L = CONFIG.PUITS_TRANSITION_LARGEUR, H = L * img.height / img.width;
+    ctx.globalAlpha = Math.min(1, CONFIG.PUITS_TRANSITION);
+    ctx.drawImage(spriteTransition, centre - L / 2, CONFIG.PUITS_TRANSITION_Y, L, H);
+    ctx.globalAlpha = 1;
+  }
+
   // À appeler dans le repère du monde, juste après drawRoom (avant les bords de roche, les objets, les plateformes et le singe).
   function dessinerPuits(ctx, cam, room) {
     const Z = ZONE_PUITS;
     if (!room.chemin || typeof SALLE1 === 'undefined' || !SALLE1.outline) return;
-    if (cam.x > Z.x1 || cam.x + CONFIG.W < Z.x0 || cam.y > Z.y1 || cam.y + CONFIG.H < Z.y0) return;
+    if (cam.x > Z.x1 || cam.x + CONFIG.W < Z.x0 || cam.y > Z.y1 + 100 || cam.y + CONFIG.H < Z.y0) return;   // +100 : la transition dépasse un peu sous la zone
     const img = images['plateforme.png'] || null;
     const cle = (img ? 1 : 0) + '|' + CONFIG.PUITS_CADRES;
     if (!spritesPuits || spritesPuits.cle !== cle) {
@@ -873,6 +894,7 @@ const Decor = (() => {
         ctx.globalAlpha = 1;
       }
     }
+    if (CONFIG.PUITS_TRANSITION > 0) dessinerTransitionPuits(ctx);   // brume, racines et stalactites à l'embouchure
     // profondeur : le puits s'assombrit vers le bas (puis s'éclaircit en débouchant dans la chambre) ; lumière froide en haut
     const larg = Z.x1 - Z.x0, haut = Z.y1 - Z.y0;
     if (CONFIG.PUITS_PROFONDEUR > 0) {
