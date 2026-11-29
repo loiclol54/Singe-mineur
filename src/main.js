@@ -26,10 +26,12 @@ function draw() {
   Decor.dessinerBords(ctx, cam, ROOM);
   Ambiance.ombreContour(ctx, ROOM);
   Decor.dessinerObjets(ctx, cam);
-  drawPlayer(ctx, player);
+  SingeLisibilite.preparer(player);
+  SingeLisibilite.dessinerMonde(ctx);
   ctx.restore();
   Ambiance.particules(ctx, cam);
   Lumiere.dessiner(ctx, cam, player, performance.now() / 1000);
+  SingeLisibilite.dessinerAutoeclairage(ctx, cam);
   Ambiance.faisceaux(ctx, cam, ROOM);
   Ambiance.vignette(ctx);
   ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
