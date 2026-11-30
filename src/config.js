@@ -105,5 +105,10 @@ const CONFIG = {
   FORET_TEINTE_FOND_OPACITE: 0.2,    // opacité maximale de cette teinte (0 = aucune)
   OBSCURITE_FORET: '2, 9, 7',  // couleur de l'obscurité au bout de la salle 2 (R, V, B) ; elle passe de la teinte chaude de la mine à celle-ci
   LUCIOLES: 16,            // nombre de lucioles dans la forêt de la salle 2 (0 = aucune)
-  LUCIOLES_COULEUR: '200, 255, 150'   // couleur des lucioles (R, V, B)
+  LUCIOLES_COULEUR: '200, 255, 150',  // couleur des lucioles (R, V, B)
+  // Commandes tactiles (téléphone) : voir src/tactile.js
+  TACTILE_OPACITE: 0.55,   // opacité des commandes tactiles (0 = cachées et désactivées)
+  TACTILE_JOYSTICK: 130,   // diamètre du joystick (px de l'écran)
+  TACTILE_ZONE_MORTE: 0.2, // part du rayon du joystick sans effet (0 à 0,9)
+  TACTILE_SAUT: 100        // diamètre du bouton de saut (px de l'écran)
 };

@@ -11,6 +11,7 @@ const Input = (() => {
   window.addEventListener('blur', () => keys.clear());
 
   const state = { x: 0, y: 0, jumpHeld: false, jumpPressed: false, testPressed: false, gamepad: false };
+  const tactile = { x: 0, y: 0, jump: false };   // commandes tactiles, remplies par src/tactile.js
   let jumpWas = false, testWas = false;
 
   function update() {
@@ -38,6 +39,9 @@ const Input = (() => {
       if (pad.buttons[9] && pad.buttons[9].pressed) test = true; // bouton Options
       if (pad.buttons[0] && pad.buttons[0].pressed) jump = true; // ✕
     }
+    if (tactile.x !== 0 && x === 0) x = tactile.x;   // tactile : ajouté au clavier et à la manette
+    if (tactile.y !== 0 && y === 0) y = tactile.y;
+    if (tactile.jump) jump = true;
     state.x = x;
     state.y = y;
     state.testPressed = testTap || (test && !testWas);
@@ -46,5 +50,6 @@ const Input = (() => {
     state.jumpPressed = jump && !jumpWas;
     jumpWas = jump;
   }
-  return { state, update };
+  // basculerTest : comme la touche T (retenu même si l'appui est très bref) ; utilisé par le bouton « Vol » tactile
+  return { state, update, tactile, basculerTest: () => { testTap = true; } };
 })();
