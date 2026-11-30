@@ -59,6 +59,44 @@
     width: 56px; height: 56px; font-size: 14px;
   }
   #tac-saut.on, #tac-vol.on { background: rgba(255, 200, 100, 0.5); border-color: rgba(255, 220, 140, 0.95); }
+  /* éditeur de décor (src/editeur.js, seulement avec ?editeur=1) */
+  #edi-bouton {
+    display: none; position: fixed; z-index: 5; font: bold 14px sans-serif; color: #f0e6d2;
+    left: calc(10px + env(safe-area-inset-left)); top: calc(132px + env(safe-area-inset-top));
+    width: 56px; height: 40px; background: rgba(0, 0, 0, 0.6); border: 2px solid rgba(255, 200, 100, 0.8); border-radius: 10px;
+  }
+  #edi { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; font: 14px sans-serif; color: #f0e6d2; }
+  #edi * { touch-action: manipulation; -webkit-user-select: none; user-select: none; box-sizing: border-box; }
+  #edi button, #edi select, #edi textarea {
+    pointer-events: auto; font: 14px sans-serif; color: #f0e6d2; background: rgba(20, 16, 12, 0.88);
+    border: 1px solid rgba(240, 230, 210, 0.55); border-radius: 8px; min-height: 36px; padding: 4px 9px; margin: 2px;
+  }
+  #edi button.on { background: rgba(255, 200, 100, 0.45); border-color: rgba(255, 220, 140, 0.95); }
+  #edi-barre {
+    pointer-events: auto; position: absolute; left: 50%; transform: translateX(-50%); top: calc(4px + env(safe-area-inset-top));
+    max-width: calc(100% - 140px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+    background: rgba(0, 0, 0, 0.55); border-radius: 10px; padding: 2px 6px;
+  }
+  .edi-panneau {
+    pointer-events: auto; position: absolute; top: calc(82px + env(safe-area-inset-top)); bottom: calc(8px + env(safe-area-inset-bottom));
+    width: 230px; max-height: calc(100% - 92px); overflow-y: auto; display: none;
+    background: rgba(0, 0, 0, 0.62); border-radius: 10px; padding: 6px;
+  }
+  #edi-plans { left: calc(8px + env(safe-area-inset-left)); }
+  #edi-objet { right: calc(8px + env(safe-area-inset-right)); }
+  .edi-ligne { display: flex; align-items: center; justify-content: space-between; }
+  .edi-ligne span { flex: 1; padding: 0 6px; }
+  #edi-info { font-size: 13px; line-height: 1.35; margin: 4px 2px; }
+  #edi-objet select { width: 100%; }
+  /* petits écrans (téléphone en paysage) : interface compacte */
+  @media (max-height: 520px) {
+    #edi button, #edi select, #edi textarea { font-size: 12px; min-height: 30px; padding: 2px 6px; margin: 1px; }
+    #edi-barre { top: calc(2px + env(safe-area-inset-top)); max-width: calc(100% - 150px); padding: 1px 4px; }
+    .edi-panneau { top: calc(60px + env(safe-area-inset-top)); width: 196px; max-height: calc(100% - 66px); padding: 4px; }
+    #edi-info { font-size: 12px; line-height: 1.25; margin: 2px; }
+    #edi-compte { font-size: 12px; }
+  }
+  #edi-texte { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(80%, 560px); height: 40%; z-index: 2; }
 </style>
 </head>
 <body>
@@ -71,20 +109,21 @@
   <div id="tac-saut">SAUT</div>
   <div id="tac-vol">VOL</div>
 </div>
-<script src="src/config.js?v=a6be59d9"></script>
+<script src="src/config.js?v=47fd3dc9"></script>
 <script src="src/ecran.js?v=07fbaee7"></script>
 <script src="src/input.js?v=9db89fd2"></script>
-<script src="src/tactile.js?v=ce0a0e5c"></script>
+<script src="src/tactile.js?v=fd8cc7b1"></script>
 <script src="src/salle1.js?v=1128341c"></script>
 <script src="src/salle2.js?v=762d7a30"></script>
-<script src="src/decor.js?v=f2d00f83"></script>
+<script src="src/decor.js?v=635453e8"></script>
 <script src="src/lumiere.js?v=80233917"></script>
 <script src="src/ambiance.js?v=3ffd38c4"></script>
 <script src="src/plateformes.js?v=8b0af31c"></script>
-<script src="src/room.js?v=7554c84e"></script>
+<script src="src/room.js?v=78a972c6"></script>
 <script src="src/player.js?v=a212ed8b"></script>
 <script src="src/singe_lisibilite.js?v=730fca63"></script>
+<script src="src/editeur.js?v=1a61b7a7"></script>
 <script src="src/camera.js?v=331622ad"></script>
-<script src="src/main.js?v=99a66e94"></script>
+<script src="src/main.js?v=25333e46"></script>
 </body>
 </html>

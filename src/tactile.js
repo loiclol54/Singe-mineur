@@ -67,7 +67,7 @@ const Tactile = (() => {
   // --- affichage : seulement en paysage ; tout est relâché quand les commandes se cachent ---
   let visible = false;
   function maj() {
-    const doitVoir = !Ecran.enPortrait();
+    const doitVoir = !Ecran.enPortrait() && !(typeof Editeur !== 'undefined' && Editeur.actif);   // cachées en portrait et en mode éditeur
     if (doitVoir !== visible) {
       visible = doitVoir;
       racine.style.display = visible ? 'block' : 'none';

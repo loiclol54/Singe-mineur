@@ -47,8 +47,16 @@ function opaciteNoir() {
   return CONFIG.FONDU_ENTRANT > 0 ? 1 - passage.t / CONFIG.FONDU_ENTRANT : 0;
 }
 
+let editeurAvant = false;   // l'éditeur était actif au pas précédent (pour recaler la caméra sur le singe à la sortie)
+
 function step() {
   Input.update();
+  if (Editeur.actif) {   // éditeur (?editeur=1) : jeu en pause, caméra libre
+    editeurAvant = true;
+    Editeur.majCamera(cam, ROOM);
+    return;
+  }
+  if (editeurAvant) { editeurAvant = false; updateCamera(cam, player, ROOM, true); }
   const gele = passage && passage.phase !== 'entrant';   // singe immobile pendant l'assombrissement et à l'écran noir
   const commandes = gele ? COMMANDES_NEUTRES : Input.state;
   if (commandes.testPressed) { modeTest = !modeTest; player.vx = player.vy = 0; }
@@ -68,20 +76,22 @@ function draw() {
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawRoom(ctx, ROOM, cam);
-  Decor.dessinerPuits(ctx, cam, ROOM);     // arrière-plan du puits (cadres, chaînes, profondeur)
-  Decor.dessinerBords(ctx, cam, ROOM);
-  Ambiance.ombreContour(ctx, ROOM);
-  Decor.dessinerObjets(ctx, cam, ROOM);
-  if (ROOM.decorMine) dessinerPlateformes(ctx, ROOM);   // plan devant le décor, derrière le singe
+  if (PLANS.puits) Decor.dessinerPuits(ctx, cam, ROOM);     // arrière-plan du puits (cadres, chaînes, profondeur)
+  if (PLANS.bords) { Decor.dessinerBords(ctx, cam, ROOM); Ambiance.ombreContour(ctx, ROOM); }
+  if (PLANS.objets) Decor.dessinerObjets(ctx, cam, ROOM);
+  if (ROOM.decorMine && PLANS.plateformes) dessinerPlateformes(ctx, ROOM);   // plan devant le décor, derrière le singe
   SingeLisibilite.preparer(player);
   SingeLisibilite.dessinerMonde(ctx);
   ctx.restore();
-  Ambiance.particules(ctx, cam, ROOM);
-  Lumiere.dessiner(ctx, cam, player, performance.now() / 1000);
-  SingeLisibilite.dessinerAutoeclairage(ctx, cam);
-  Ambiance.faisceaux(ctx, cam, ROOM);
-  Ambiance.lucioles(ctx, cam, ROOM);       // salle 2 : lucioles de la forêt, brillantes même dans l'obscurité
-  Ambiance.vignette(ctx);
+  if (PLANS.lumiere) {                     // lumière et ambiance (un seul plan pour l'éditeur)
+    Ambiance.particules(ctx, cam, ROOM);
+    Lumiere.dessiner(ctx, cam, player, performance.now() / 1000);
+    SingeLisibilite.dessinerAutoeclairage(ctx, cam);
+    Ambiance.faisceaux(ctx, cam, ROOM);
+    Ambiance.lucioles(ctx, cam, ROOM);     // salle 2 : lucioles de la forêt, brillantes même dans l'obscurité
+    Ambiance.vignette(ctx);
+  }
+  Editeur.dessiner(ctx, cam, ROOM);        // éditeur : cadres des objets, par-dessus la lumière (rien si l'éditeur est inactif)
   ctx.restore();                           // fin du zoom : le texte de debug garde sa taille à l'écran
   const noir = opaciteNoir();   // fondu noir du changement de salle
   if (noir > 0) {

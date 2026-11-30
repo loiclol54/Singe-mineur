@@ -230,7 +230,7 @@ function dessinerPlateformes(ctx, room) {
 
 function drawRoom(ctx, room, cam) {
   // rocher (texture ou couleur de remplacement)
-  Decor.dessinerRoche(ctx, cam);
+  if (PLANS.roche) Decor.dessinerRoche(ctx, cam);
   // grotte : fond lointain dessiné seulement à l'intérieur du contour
   if (!room.chemin) {
     room.chemin = new Path2D();

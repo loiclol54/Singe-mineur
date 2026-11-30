@@ -183,20 +183,20 @@ const Decor = (() => {
   // Étai : largeur 150 -> hauteur 280 (sommet à y = 2910) ; ses lanternes sont accrochées à sa traverse.
   const DECOR = [
     // étais d'abord : ils sont un plan DERRIÈRE les rails
-    { image: 'poutre.png',   x: 700,  y: 3190, largeur: 150, ancrage: 'bas' },
-    { image: 'poutre.png',   x: 1300, y: 3190, largeur: 150, ancrage: 'bas' },
-    { image: 'poutre.png',   x: 1900, y: 3190, largeur: 150, ancrage: 'bas' },
-    { image: 'rails.png',    x: 250,  y: 3190, largeur: 160, ancrage: 'bas', repetition: 2100 },
-    { image: 'caisses.png',  x: 330,  y: 3190, largeur: 170, ancrage: 'bas' },
-    { image: 'wagonnet.png', x: 1600, y: 3178, largeur: 100, ancrage: 'bas' },
+    { id: 'poutre-1', image: 'poutre.png',   x: 700,  y: 3190, largeur: 150, ancrage: 'bas' },
+    { id: 'poutre-2', image: 'poutre.png',   x: 1300, y: 3190, largeur: 150, ancrage: 'bas' },
+    { id: 'poutre-3', image: 'poutre.png',   x: 1900, y: 3190, largeur: 150, ancrage: 'bas' },
+    { id: 'rails-1', image: 'rails.png',    x: 250,  y: 3190, largeur: 160, ancrage: 'bas', repetition: 2100 },
+    { id: 'caisses-1', image: 'caisses.png',  x: 330,  y: 3190, largeur: 170, ancrage: 'bas' },
+    { id: 'wagonnet-1', image: 'wagonnet.png', x: 1600, y: 3178, largeur: 100, ancrage: 'bas' },
     // lanternes accrochées aux étais
-    { image: 'lanterne.png', x: 750,  y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
-    { image: 'lanterne.png', x: 1350, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
-    { image: 'lanterne.png', x: 1950, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { id: 'lanterne-1', image: 'lanterne.png', x: 750,  y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { id: 'lanterne-2', image: 'lanterne.png', x: 1350, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { id: 'lanterne-3', image: 'lanterne.png', x: 1950, y: 2930, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
     // puits
-    { image: 'lanterne.png', x: 1900, y: 1900, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
-    { image: 'lanterne.png', x: 1950, y: 1100, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
-    { image: 'lanterne.png', x: 1900, y: 400,  largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 }
+    { id: 'lanterne-puits-1', image: 'lanterne.png', x: 1900, y: 1900, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { id: 'lanterne-puits-2', image: 'lanterne.png', x: 1950, y: 1100, largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 },
+    { id: 'lanterne-puits-3', image: 'lanterne.png', x: 1900, y: 400,  largeur: 50, ancrage: 'haut', lumiere: true, balancement: 3 }
   ];
 
   // dimensions à l'écran d'un objet (garde les proportions de l'image)
@@ -728,20 +728,22 @@ const Decor = (() => {
       delete motifs.mur;
     }
     const mur = tuiles.mur;
-    if (mur) pose('mur', mur);
+    if (!PLANS.fond) {                                                // plan « fond » caché (éditeur) : intérieur de la grotte uni
+      ctx.fillStyle = '#0b0d12'; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+    } else if (mur) pose('mur', mur);
     else if (brume) pose('fond_mur', brume);                          // sans roche.png : la brume seule
-    if (!mur && !brume) {
+    if (PLANS.fond && !mur && !brume) {
       const g = ctx.createLinearGradient(0, cam.y, 0, cam.y + CONFIG.H);
       g.addColorStop(0, '#15151d'); g.addColorStop(1, '#241b16');
       ctx.fillStyle = g;
       ctx.fillRect(cam.x - 10, cam.y - 10, CONFIG.W + 20, CONFIG.H + 20);
     }
     // mur → boisage 1 → couche lointaine → boisage 2 → couche moyenne
-    dessinerBoisage(ctx, cam, BOISAGES[0]);
-    dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[0]);
-    dessinerBoisage(ctx, cam, BOISAGES[1]);
-    dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
-    dessinerFondForet(ctx, cam, room);   // salle 2 : le mur de la forêt gagne peu à peu sur celui de la mine
+    if (PLANS.boisage) dessinerBoisage(ctx, cam, BOISAGES[0]);
+    if (PLANS.couches) dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[0]);
+    if (PLANS.boisage) dessinerBoisage(ctx, cam, BOISAGES[1]);
+    if (PLANS.couches) dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
+    if (PLANS.fond) dessinerFondForet(ctx, cam, room);   // salle 2 : le mur de la forêt gagne peu à peu sur celui de la mine
   }
 
   // Salle 2 : le mur de fond de la forêt (fond_foret.png, même parallaxe) apparaît en fondu entre FORET_X0 et FORET_X1 et
@@ -844,21 +846,21 @@ const Decor = (() => {
   const FORET_PAS = 8, FORET_ENFONCEMENT = 4;
   const DECOR_SALLE2 = [
     // mine : étai intact et lanternes (comme dans la salle 1)
-    { image: 'lanterne.png',        x: 330,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
-    { image: 'poutre.png',          x: 580,  sur: 'sol',     largeur: 150, assombrir: 0 },
-    { image: 'lanterne.png',        x: 660,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
+    { id: 'lanterne-1', image: 'lanterne.png',        x: 330,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
+    { id: 'poutre-1', image: 'poutre.png',          x: 580,  sur: 'sol',     largeur: 150, assombrir: 0 },
+    { id: 'lanterne-2', image: 'lanterne.png',        x: 660,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
     // transition : l'étai est envahi, la lanterne se couvre de mousse, les rails se brisent
-    { image: 'etai_envahi.png',     x: 860,  sur: 'sol',     largeur: 150 },
-    { bande: 'rails_envahis.png',   sur: 'sol', x0: 700, x1: 1150, largeur: 152, enfoncement: 4, fondu: 60 },
-    { bande: 'racines_sol.png',     sur: 'sol', x0: 1000, x1: 1700, largeur: 296, enfoncement: 6, fondu: 100 },
-    { image: 'lanterne_mousse.png', x: 940,  sur: 'plafond', largeur: 50, assombrir: 0.15, balancement: 3, lumiere: { couleur: '215, 225, 110' } },
+    { id: 'etai-envahi-1', image: 'etai_envahi.png',     x: 860,  sur: 'sol',     largeur: 150 },
+    { id: 'rails-envahis-1', bande: 'rails_envahis.png',   sur: 'sol', x0: 700, x1: 1150, largeur: 152, enfoncement: 4, fondu: 60 },
+    { id: 'racines-sol-1', bande: 'racines_sol.png',     sur: 'sol', x0: 1000, x1: 1700, largeur: 296, enfoncement: 6, fondu: 100 },
+    { id: 'lanterne-mousse-1', image: 'lanterne_mousse.png', x: 940,  sur: 'plafond', largeur: 50, assombrir: 0.15, balancement: 3, lumiere: { couleur: '215, 225, 110' } },
     // forêt : racines au plafond, fougères et champignons lumineux
-    { bande: 'racines_plafond.png', sur: 'plafond', x0: 900, x1: 1350, largeur: 224, enfoncement: 6, fondu: 90 },
-    { image: 'fougeres.png',        x: 1100, sur: 'sol',     largeur: 100 },
-    { image: 'champignons.png',     x: 1250, sur: 'sol',     largeur: 70, assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
-    { image: 'fougeres.png',        x: 1400, sur: 'sol',     largeur: 90 },
-    { image: 'champignons.png',     x: 1560, sur: 'sol',     largeur: 64, assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
-    { image: 'fougeres.png',        x: 1650, sur: 'sol',     largeur: 64 }
+    { id: 'racines-plafond-1', bande: 'racines_plafond.png', sur: 'plafond', x0: 900, x1: 1350, largeur: 224, enfoncement: 6, fondu: 90 },
+    { id: 'fougeres-1', image: 'fougeres.png',        x: 1100, sur: 'sol',     largeur: 100 },
+    { id: 'champignons-1', image: 'champignons.png',     x: 1250, sur: 'sol',     largeur: 70, assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
+    { id: 'fougeres-2', image: 'fougeres.png',        x: 1400, sur: 'sol',     largeur: 90 },
+    { id: 'champignons-2', image: 'champignons.png',     x: 1560, sur: 'sol',     largeur: 64, assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
+    { id: 'fougeres-3', image: 'fougeres.png',        x: 1650, sur: 'sol',     largeur: 64 }
   ];
 
   // Profil du sol et du plafond de la salle (un point tous les 2 px), calculé une seule fois par salle :
@@ -916,7 +918,7 @@ const Decor = (() => {
   function rectForet(o, room) {
     const P = profilsSalle(room), img = images[o.image];
     const w = o.largeur, h = img ? w * img.height / img.width : w;
-    const y = o.sur === 'sol' ? yDuProfil(P.sol, o.x) + FORET_ENFONCEMENT - h : yDuProfil(P.plafond, o.x) - FORET_ENFONCEMENT;
+    const y = (o.sur === 'sol' ? yDuProfil(P.sol, o.x) + FORET_ENFONCEMENT - h : yDuProfil(P.plafond, o.x) - FORET_ENFONCEMENT) + (o.dy || 0);   // dy : écart ajouté avec l'éditeur
     return { x: o.x - w / 2, y, w, h };
   }
 
@@ -943,14 +945,101 @@ const Decor = (() => {
     ctx.globalAlpha = 1;
   }
 
+  // --- Modifications du décor faites avec l'éditeur (src/editeur.js) ---
+  // Enregistrées dans le navigateur (localStorage), par salle et par identifiant d'objet, puis appliquées au jeu même hors éditeur :
+  // surcharges[salle] = { obj: { id: { x, y | dy, largeur, miroir, masque } }, ordre: [ids] | null }.
+  // L'ordre de la liste est l'ordre de dessin ; liste(salle) renvoie les objets fusionnés avec leurs modifications.
+  const CLE_STOCKAGE = 'singe-mineur-decor-v1';
+  let surcharges = {};
+  try { const j = JSON.parse(localStorage.getItem(CLE_STOCKAGE)); if (j && typeof j === 'object') surcharges = j; } catch (e) { surcharges = {}; }
+  let versionDecor = 0;
+  const historique = [];                                   // instantanés pour « annuler » (en mémoire seulement)
+  const estBande = o => !!(o.bande || o.repetition);       // bandes (rails, racines) : seulement masquer / ordre
+  const listeBase = n => (n === 2 ? DECOR_SALLE2 : DECOR);
+  const surchargeDe = n => surcharges[n] || (surcharges[n] = { obj: {}, ordre: null });
+  function sauverSurcharges() {
+    versionDecor++;
+    try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify(surcharges)); } catch (e) { /* stockage refusé : les changements restent en mémoire */ }
+  }
+  const cacheListes = {};
+  function liste(n) {
+    const c = cacheListes[n];
+    if (c && c.version === versionDecor) return c.liste;
+    const S = surcharges[n] || { obj: {}, ordre: null }, base = listeBase(n);
+    let ordonnee = base;
+    if (Array.isArray(S.ordre)) {                           // ordre modifié : les objets inconnus de l'ordre sont ajoutés à la fin
+      const parId = new Map(base.map(o => [o.id, o])), vus = new Set();
+      ordonnee = [];
+      for (const id of S.ordre) { const o = parId.get(id); if (o && !vus.has(id)) { ordonnee.push(o); vus.add(id); } }
+      for (const o of base) if (!vus.has(o.id)) ordonnee.push(o);
+    }
+    const l = ordonnee.map(o => {
+      const m = S.obj[o.id], patch = {};
+      if (m) for (const k of ['x', 'y', 'dy', 'largeur', 'miroir', 'masque']) if (m[k] !== undefined && (!estBande(o) || k === 'masque')) patch[k] = m[k];
+      return Object.assign({}, o, patch);
+    });
+    cacheListes[n] = { version: versionDecor, liste: l };
+    return l;
+  }
+  const rectDe = (room, o) => (estBande(o) ? null : (o.sur ? rectForet(o, room) : rectObjet(o)));
+  const editeur = {
+    liste, estBande, rect: rectDe,
+    // identifiants des objets visibles sous le point (x, y) de la salle, du plus devant au plus derrière
+    sous(room, x, y) {
+      const l = liste(room.numero), ids = [];
+      for (let i = l.length - 1; i >= 0; i--) {
+        const o = l[i]; if (o.masque) continue;
+        const r = rectDe(room, o);
+        if (r && x >= r.x - 3 && x <= r.x + r.w + 3 && y >= r.y - 3 && y <= r.y + r.h + 3) ids.push(o.id);
+      }
+      return ids;
+    },
+    instantane(n) { historique.push(JSON.stringify([n, surcharges[n] || { obj: {}, ordre: null }])); if (historique.length > 60) historique.shift(); },
+    modifier(n, id, patch) { const S = surchargeDe(n); S.obj[id] = Object.assign(S.obj[id] || {}, patch); sauverSurcharges(); },
+    remettre(n, id) { const S = surchargeDe(n); delete S.obj[id]; sauverSurcharges(); },
+    annuler() { const h = historique.pop(); if (!h) return false; const [n, S] = JSON.parse(h); surcharges[n] = S; sauverSurcharges(); return true; },
+    reinitialiser() { surcharges = {}; historique.length = 0; sauverSurcharges(); },
+    deplacerOrdre(n, id, delta) {                          // delta < 0 : plus derrière ; delta > 0 : plus devant
+      const ids = liste(n).map(o => o.id), i = ids.indexOf(id), j = Math.max(0, Math.min(ids.length - 1, i + delta));
+      if (i < 0 || i === j) return;
+      ids.splice(j, 0, ids.splice(i, 1)[0]);
+      surchargeDe(n).ordre = ids; sauverSurcharges();
+    },
+    compter() { let c = 0; for (const n in surcharges) c += Object.keys(surcharges[n].obj || {}).length + (Array.isArray(surcharges[n].ordre) ? 1 : 0); return c; },
+    // texte lisible de toutes les modifications, à coller dans la conversation
+    exporter() {
+      const lignes = [];
+      for (const n of [1, 2]) {
+        const S = surcharges[n]; if (!S) continue;
+        const l = liste(n), mod = Object.keys(S.obj || {});
+        for (const o of l) {
+          if (!mod.includes(o.id)) continue;
+          const morceaux = [];
+          if (!estBande(o)) {
+            morceaux.push('x ' + Math.round(o.x));
+            if (o.sur) morceaux.push('écart au ' + (o.sur === 'sol' ? 'sol' : 'plafond') + ' ' + Math.round(o.dy || 0));
+            else morceaux.push('y ' + Math.round(o.y));
+            morceaux.push('largeur ' + Math.round(o.largeur), 'miroir ' + (o.miroir ? 'oui' : 'non'));
+          }
+          morceaux.push('masqué ' + (o.masque ? 'oui' : 'non'), 'ordre ' + (l.indexOf(o) + 1) + '/' + l.length);
+          lignes.push('SALLE ' + n + ' — ' + (o.image || o.bande) + ' (id ' + o.id + ') : ' + morceaux.join(', '));
+        }
+        if (Array.isArray(S.ordre)) lignes.push('ORDRE DE DESSIN SALLE ' + n + ' (de l\'arrière vers l\'avant) : ' + l.map(o => o.id).join(', '));
+      }
+      return lignes.length ? 'DÉCOR — modifications faites avec l\'éditeur\n' + lignes.join('\n') : 'Aucune modification.';
+    }
+  };
+
   function dessinerForet(ctx, cam, room) {
     if (!CONFIG.FORET_DECOR) return;
-    for (const o of DECOR_SALLE2) {
+    for (const o of liste(2)) {
+      if (o.masque) continue;
       if (o.bande) { dessinerBandeForet(ctx, cam, room, o); continue; }
       const r = rectForet(o, room);
       if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
       const img = spriteForet(o.image, assombrirForet(o));
       if (!img) continue;
+      if (o.miroir) { ctx.save(); ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }   // miroir autour de l'axe vertical de l'objet
       const amp = (o.balancement || 0) * CONFIG.BALANCEMENT / 3;
       if (amp) {   // balancement autour du point d'accroche (haut de l'objet), comme les lanternes de la salle 1
         const angle = amp * Math.sin(2 * Math.PI * performance.now() / 3500 + o.x * 0.013);
@@ -958,6 +1047,7 @@ const Decor = (() => {
         ctx.drawImage(img, -r.w / 2, 0, r.w, r.h);
         ctx.restore();
       } else ctx.drawImage(img, r.x, r.y, r.w, r.h);
+      if (o.miroir) ctx.restore();
     }
   }
 
@@ -967,7 +1057,8 @@ const Decor = (() => {
       if (room.numero === 2) dessinerForet(ctx, cam, room);
       return;
     }
-    for (const o of DECOR) {
+    for (const o of liste(1)) {
+      if (o.masque) continue;
       const r = rectObjet(o);
       const img = images[o.image];
       if (o.repetition) {            // répété horizontalement à partir du bord gauche x
@@ -982,6 +1073,7 @@ const Decor = (() => {
       }
       if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
       if (img) {
+        if (o.miroir) { ctx.save(); ctx.translate(2 * o.x, 0); ctx.scale(-1, 1); }   // miroir autour de l'axe vertical de l'objet
         const amp = (o.balancement || 0) * CONFIG.BALANCEMENT / 3;
         if (amp) {   // balancement : période ≈ 3,5 s, déphasage différent pour chaque lanterne
           const angle = amp * Math.sin(2 * Math.PI * performance.now() / 3500 + o.x * 0.013 + o.y * 0.002);
@@ -989,6 +1081,7 @@ const Decor = (() => {
           ctx.drawImage(img, -r.w / 2, 0, r.w, r.h);
           ctx.restore();
         } else ctx.drawImage(img, r.x, r.y, r.w, r.h);
+        if (o.miroir) ctx.restore();
       } else { // remplacement : petit cercle jaune
         ctx.fillStyle = '#ffcf5a'; ctx.strokeStyle = '#7a5a1a'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(o.x, r.y + r.h / 2, o.largeur / 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -1000,14 +1093,14 @@ const Decor = (() => {
   function lumieres(room) {
     if (room && room.numero === 2) {   // lampes de la salle 2 : lanternes (chaudes) et champignons (turquoise)
       if (!CONFIG.FORET_DECOR) return [];
-      return DECOR_SALLE2.filter(o => o.lumiere).map(o => {
+      return liste(2).filter(o => o.lumiere && !o.masque).map(o => {
         const r = rectForet(o, room), l = o.lumiere;
         const champignon = l.couleur === 'champignon';
         return { x: o.x, y: r.y + r.h * (l.hauteur || 0.55), couleur: champignon ? CONFIG.CHAMPIGNON_COULEUR : l.couleur,
                  rayon: l.rayon || (champignon ? CONFIG.CHAMPIGNON_RAYON : undefined), force: l.force || (champignon ? 0.6 : undefined) };
       });
     }
-    return DECOR.filter(o => o.lumiere).map(o => {
+    return liste(1).filter(o => o.lumiere && !o.masque).map(o => {
       const r = rectObjet(o);
       return { x: o.x, y: r.y + r.h * 0.55 };
     });
@@ -1234,5 +1327,5 @@ const Decor = (() => {
     ctx.restore();
   }
 
-  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, degrade, limitesSalle, tuileBoisage: nom => tuiles[nom] || null };
+  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, degrade, limitesSalle, editeur, tuileBoisage: nom => tuiles[nom] || null };
 })();

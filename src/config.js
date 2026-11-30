@@ -112,3 +112,6 @@ const CONFIG = {
   TACTILE_ZONE_MORTE: 0.2, // part du rayon du joystick sans effet (0 à 0,9)
   TACTILE_SAUT: 100        // diamètre du bouton de saut (px de l'écran)
 };
+
+// Plans du décor affichés (true) ou cachés (false) : pilotés par l'éditeur (src/editeur.js, avec ?editeur=1). Tous visibles dans le jeu.
+const PLANS = { roche: true, fond: true, boisage: true, couches: true, bords: true, puits: true, objets: true, plateformes: true, lumiere: true };
