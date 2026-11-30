@@ -54,7 +54,13 @@ const Lumiere = (() => {
   function dessiner(ctx, cam, joueur, t) {
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, CONFIG.W, CONFIG.H);
-    g.fillStyle = 'rgba(8, 5, 3, ' + CONFIG.OBSCURITE + ')';
+    const deg = Decor.degrade(ROOM);   // salle 2 : l'obscurité passe de la teinte chaude de la mine à celle de la forêt
+    if (deg) {
+      const d = g.createLinearGradient(deg.x0 - cam.x, 0, deg.x1 - cam.x, 0);
+      d.addColorStop(0, 'rgba(8, 5, 3, ' + CONFIG.OBSCURITE + ')');
+      d.addColorStop(1, 'rgba(' + CONFIG.OBSCURITE_FORET + ', ' + CONFIG.OBSCURITE + ')');
+      g.fillStyle = d;
+    } else g.fillStyle = 'rgba(8, 5, 3, ' + CONFIG.OBSCURITE + ')';
     g.fillRect(0, 0, CONFIG.W, CONFIG.H);
 
     g.globalCompositeOperation = 'destination-out';

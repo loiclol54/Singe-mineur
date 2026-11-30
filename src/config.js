@@ -94,5 +94,14 @@ const CONFIG = {
   FORET_ASSOMBRIR: 0.35,   // les images de la forêt sont plus vives que la grotte : part de teinte sombre ajoutée (0 = images telles quelles)
   FORET_TEINTE: '8, 18, 14',   // couleur (R, V, B) de cette teinte sombre
   CHAMPIGNON_RAYON: 140,   // rayon de la lumière turquoise des champignons (px)
-  CHAMPIGNON_COULEUR: '80, 230, 200'   // couleur de cette lumière (R, V, B)
+  CHAMPIGNON_COULEUR: '80, 230, 200',  // couleur de cette lumière (R, V, B)
+  // Dégradé mine → forêt de la salle 2 : entre FORET_X0 (100 % mine) et FORET_X1 (100 % forêt), en pixels de la salle
+  FORET_DEGRADE: 1,        // 0 = pas de dégradé (la salle 2 reste en décor de mine pour le fond et les bords)
+  FORET_X0: 650,           // début du dégradé
+  FORET_X1: 1350,          // fin du dégradé
+  FORET_FOND_ECHELLE: 1.25,    // taille du mur de fond de la forêt (1 = taille de l'image, 512 px)
+  FORET_FOND_OPACITE: 1,   // opacité maximale du mur de fond de la forêt (à droite du dégradé)
+  FORET_TEINTE_FOND: '24, 70, 54',   // teinte vert-turquoise qui gagne le fond (R, V, B)
+  FORET_TEINTE_FOND_OPACITE: 0.2,    // opacité maximale de cette teinte (0 = aucune)
+  OBSCURITE_FORET: '2, 9, 7'   // couleur de l'obscurité au bout de la salle 2 (R, V, B) ; elle passe de la teinte chaude de la mine à celle-ci
 };

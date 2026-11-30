@@ -115,30 +115,60 @@ const Decor = (() => {
     g.drawImage(img, 0, 0, bandeCv.width, bandeCv.height);
   }
 
+  // Bande du bord de forêt : même échelle que celle de la roche (mêmes px de salle par px d'image), donc sa hauteur suit celle de l'image.
+  let bandeForetCv = null, bandeForetCle = '';
+  function preparerBandeForet(img, imgRoche) {
+    const prof = Math.round(CONFIG.BORD_PROFONDEUR), cle = prof + '|' + img.width + '|' + imgRoche.height;
+    if (bandeForetCv && bandeForetCle === cle) return;
+    bandeForetCle = cle;
+    const k = prof / imgRoche.height;
+    bandeForetCv = document.createElement('canvas');
+    bandeForetCv.width = Math.max(1, Math.round(img.width * k)); bandeForetCv.height = Math.max(1, Math.round(img.height * k));
+    const g = bandeForetCv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, bandeForetCv.width, bandeForetCv.height);
+  }
+
+  // Dégradé mine → forêt de la salle 2 : { x0, x1 } (null pour la salle 1 ou si FORET_DEGRADE = 0)
+  function degrade(room) {
+    return room && room.numero === 2 && CONFIG.FORET_DEGRADE ? { x0: CONFIG.FORET_X0, x1: CONFIG.FORET_X1 } : null;
+  }
+
   // À appeler dans le repère du monde (avec le décalage de la caméra), après drawRoom.
+  // Dans la salle 2, chaque segment du contour mélange le bord de roche et le bord de forêt selon sa position (dégradé).
   function dessinerBords(ctx, cam, room) {
     const img = images['bord_roche.png'];
     if (!img || !CONFIG.BORD_OPACITE || !room.outline || !room.outline[0]) return;   // sans l'image : rien
     if (!segments || segmentsSalle !== room) { preparerSegments(room); segmentsSalle = room; }
     preparerBande(img);
-    const W = bandeCv.width, H = bandeCv.height, dy = -CONFIG.BORD_DECALAGE;
-    const marge = H + 20, g0x = cam.x - marge, g1x = cam.x + CONFIG.W + marge, g0y = cam.y - marge, g1y = cam.y + CONFIG.H + marge;
+    const deg = degrade(room), imgForet = deg ? images['bord_foret.png'] : null;
+    if (imgForet) preparerBandeForet(imgForet, img);
+    const foret = imgForet ? bandeForetCv : null;
+    const dy = -CONFIG.BORD_DECALAGE;
+    const marge = Math.max(bandeCv.height, foret ? foret.height : 0) + 20, g0x = cam.x - marge, g1x = cam.x + CONFIG.W + marge, g0y = cam.y - marge, g1y = cam.y + CONFIG.H + marge;
     const m = ctx.getTransform();                              // repère de départ (décalage de la caméra), restauré à la fin
     ctx.save();
-    ctx.globalAlpha = CONFIG.BORD_OPACITE;
     for (const g of segments) {
       if (!g.dedans || g.maxx < g0x || g.minx > g1x || g.maxy < g0y || g.miny > g1y) continue;   // visibles seulement
       // même repère que transform(tx, ty, ty, -tx, x0, y0) : x le long du contour ; y vers la roche (sans save/restore)
       ctx.setTransform(m.a * g.tx + m.c * g.ty, m.b * g.tx + m.d * g.ty, m.a * g.ty - m.c * g.tx, m.b * g.ty - m.d * g.tx,
                        m.a * g.x0 + m.c * g.y0 + m.e, m.b * g.x0 + m.d * g.y0 + m.f);
       const longueur = g.len + 2;                                 // 1 px de recouvrement de chaque côté : pas de fente
-      let su = (g.u - 1) % W; if (su < 0) su += W;                // tranche du motif qui correspond à ce segment
-      if (su + longueur <= W) ctx.drawImage(bandeCv, su, 0, longueur, H, -1, dy, longueur, H);
-      else {                                                       // la tranche déborde de la fin du motif : on la coupe en deux
-        const reste = W - su;
-        ctx.drawImage(bandeCv, su, 0, reste, H, -1, dy, reste, H);
-        ctx.drawImage(bandeCv, 0, 0, longueur - reste, H, -1 + reste, dy, longueur - reste, H);
-      }
+      // part de forêt (0 = roche de mine, 1 = forêt) selon la position du segment ; toujours 0 dans la salle 1
+      const t = foret ? Math.min(1, Math.max(0, ((g.x0 + g.x1) / 2 - deg.x0) / (deg.x1 - deg.x0))) : 0;
+      const poser = (bande, alpha) => {
+        ctx.globalAlpha = alpha;
+        const W = bande.width, H = bande.height;
+        let su = (g.u - 1) % W; if (su < 0) su += W;              // tranche du motif qui correspond à ce segment
+        if (su + longueur <= W) ctx.drawImage(bande, su, 0, longueur, H, -1, dy, longueur, H);
+        else {                                                     // la tranche déborde de la fin du motif : on la coupe en deux
+          const reste = W - su;
+          ctx.drawImage(bande, su, 0, reste, H, -1, dy, reste, H);
+          ctx.drawImage(bande, 0, 0, longueur - reste, H, -1 + reste, dy, longueur - reste, H);
+        }
+      };
+      if (t < 1) poser(bandeCv, CONFIG.BORD_OPACITE * (1 - t));
+      if (t > 0) poser(foret, CONFIG.BORD_OPACITE * t);
     }
     ctx.restore();
   }
@@ -711,6 +741,42 @@ const Decor = (() => {
     dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[0]);
     dessinerBoisage(ctx, cam, BOISAGES[1]);
     dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
+    dessinerFondForet(ctx, cam, room);   // salle 2 : le mur de la forêt gagne peu à peu sur celui de la mine
+  }
+
+  // Salle 2 : le mur de fond de la forêt (fond_foret.png, même parallaxe) apparaît en fondu entre FORET_X0 et FORET_X1 et
+  // recouvre peu à peu le mur et le boisage de la mine ; une teinte vert-turquoise gagne aussi le fond. Dessinée sur un calque
+  // de la taille de l'écran masqué par un dégradé horizontal (seulement tant que le dégradé est visible).
+  let calqueForet = null;
+  function dessinerFondForet(ctx, cam, room) {
+    const deg = degrade(room), img = images['fond_foret.png'];
+    if (!deg || cam.x + CONFIG.W <= deg.x0) return;                       // pas encore visible : rien à faire
+    const rx = Math.round(cam.x), ry = Math.round(cam.y), p = CONFIG.PARALLAX_FOND, e = CONFIG.FORET_FOND_ECHELLE;
+    if (img && CONFIG.FORET_FOND_OPACITE > 0) {
+      const motif = motifs.foret || (motifs.foret = ctx.createPattern(img, 'repeat'));
+      if (cam.x >= deg.x1) {                                              // tout le dégradé est derrière nous : fond de forêt plein
+        motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))).scale(e, e));
+        ctx.globalAlpha = CONFIG.FORET_FOND_OPACITE;
+        ctx.fillStyle = motif; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+        ctx.globalAlpha = 1;
+      } else {
+        if (!calqueForet) { calqueForet = document.createElement('canvas'); calqueForet.width = CONFIG.W; calqueForet.height = CONFIG.H; }
+        const g = calqueForet.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, CONFIG.W, CONFIG.H);
+        motif.setTransform(new DOMMatrix().translate(-rx * p, -ry * p).scale(e, e));   // même position que dans le monde, en coordonnées d'écran
+        g.fillStyle = motif; g.fillRect(0, 0, CONFIG.W, CONFIG.H);
+        g.globalCompositeOperation = 'destination-in';                    // masque : 0 à FORET_X0, FORET_FOND_OPACITE à FORET_X1
+        const d = g.createLinearGradient(deg.x0 - rx, 0, deg.x1 - rx, 0);
+        d.addColorStop(0, 'rgba(0,0,0,0)'); d.addColorStop(1, 'rgba(0,0,0,' + CONFIG.FORET_FOND_OPACITE + ')');
+        g.fillStyle = d; g.fillRect(0, 0, CONFIG.W, CONFIG.H);
+        ctx.drawImage(calqueForet, rx, ry);
+      }
+    }
+    if (CONFIG.FORET_TEINTE_FOND_OPACITE > 0) {                           // teinte vert-turquoise qui gagne le fond
+      const d = ctx.createLinearGradient(deg.x0, 0, deg.x1, 0);
+      d.addColorStop(0, 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', 0)'); d.addColorStop(1, 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', ' + CONFIG.FORET_TEINTE_FOND_OPACITE + ')');
+      ctx.fillStyle = d; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+    }
   }
 
   // --- Rails qui épousent le sol : l'image est découpée en tranches de RAILS_PAS px, chacune posée sur le profil du sol
@@ -1162,5 +1228,5 @@ const Decor = (() => {
     ctx.restore();
   }
 
-  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, tuileBoisage: nom => tuiles[nom] || null };
+  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, degrade, tuileBoisage: nom => tuiles[nom] || null };
 })();
