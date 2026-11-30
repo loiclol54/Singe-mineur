@@ -11,17 +11,22 @@ function construireSalle(numero) {
     numero, width: w, height: h, spawn: S.spawn,
     outline: S.outline, exits: S.exits,
     decorMine: numero === 1,   // puits, rails, caisses, plateformes : décor propre à la salle 1
-    solids: [].concat(
-      S.solids,
-      numero === 1 ? PLATEFORMES : [],   // escalier de plateformes de la salle 1 (src/plateformes.js)
-      // murs invisibles autour de la salle : ils bloquent aussi les sorties qui ne sont reliées à aucune salle
-      [{ x: -m, y: -m, w: m, h: h + 2 * m }, { x: w, y: -m, w: m, h: h + 2 * m },
-       { x: -m, y: -m, w: w + 2 * m, h: m }, { x: -m, y: h, w: w + 2 * m, h: m }]
-    )
+    fixes: S.solids,
+    // murs invisibles autour de la salle : ils bloquent aussi les sorties qui ne sont reliées à aucune salle
+    murs: [{ x: -m, y: -m, w: m, h: h + 2 * m }, { x: w, y: -m, w: m, h: h + 2 * m },
+           { x: -m, y: -m, w: w + 2 * m, h: m }, { x: -m, y: h, w: w + 2 * m, h: m }],
+    solids: []
   };
 }
 
+// (Re)construit les collisions d'une salle : contour + escalier de plateformes de la salle 1 (src/plateformes.js) + murs invisibles.
+// Rappelée par l'éditeur après chaque modification des plateformes.
+function reconstruireSolides(salle) {
+  salle.solids = [].concat(salle.fixes, salle.numero === 1 ? PLATEFORMES : [], salle.murs);
+}
+
 const SALLES = { 1: construireSalle(1), 2: construireSalle(2) };
+reconstruireSolides(SALLES[1]); reconstruireSolides(SALLES[2]);
 let ROOM = SALLES[NUMERO_SALLE];   // salle active (variable globale lue par tous les fichiers)
 
 // Liaisons entre salles : salle -> côté de sortie -> { vers: salle d'arrivée, cote: côté d'arrivée }.
@@ -214,7 +219,7 @@ function dessinerPlateformes(ctx, room) {
   if (!(CONFIG.PLATEFORME_OPACITE > 0)) return;
   const cible = SPRITES_PLATEFORMES, bois = (Decor.images || {})['bois_planches.png'] || null;
   const img = (Decor.images || {})['plateforme.png'] || null;
-  const cle = [bois ? 1 : 0, img ? 1 : 0, CONFIG.PLATEFORME_OMBRE, CONFIG.PLATEFORME_MOUSSE, CONFIG.PLATEFORME_CHAINES].join('|');
+  const cle = [PlateformesEdit.version, bois ? 1 : 0, img ? 1 : 0, CONFIG.PLATEFORME_OMBRE, CONFIG.PLATEFORME_MOUSSE, CONFIG.PLATEFORME_CHAINES].join('|');
   if (cible.cle !== cle) {                                   // préparés une seule fois (refaits si la texture arrive ou si un réglage change)
     cible.cle = cle;
     cible.piliers = PILIERS.map((p, i) => fabriquerPilier(p, 100 + i, bois, img));

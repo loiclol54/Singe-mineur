@@ -1,8 +1,10 @@
-// Éditeur de décor (version 2a) : actif seulement avec ?editeur=1 dans l'adresse.
+// Éditeur de décor (version 2b) : actif seulement avec ?editeur=1 dans l'adresse.
 //  - bouton « ÉDIT » (ou touche E) : jeu en pause, caméra libre (glisser dans le vide, ou flèches du clavier) ;
 //  - toucher / cliquer un objet ou une bande le sélectionne, le glisser le déplace ; boutons : pas de 1 ou 10 px, taille,
 //    miroir, devant / derrière, couche (arrière / normal / avant), plus / moins sombre, sol ↔ plafond, ajouter, dupliquer,
 //    supprimer, masquer, annuler, remettre ; bandes (rails, racines) : début, fin, décalage, échelle ;
+//  - plateformes de la salle 1 (bouton « Plateformes ») : toucher / glisser, flèches, largeur, dupliquer, ajouter, supprimer ;
+//    les collisions suivent en direct (reconstruireSolides de src/room.js ; données et enregistrement : PlateformesEdit de src/plateformes.js) ;
 //  - zoom − / + (et molette) pour voir toute la salle ;
 //  - panneau des plans : afficher / cacher chaque plan, ou l'afficher « seul » ; réglages des plans sans objets ;
 //  - tout est enregistré dans le navigateur (voir Decor.editeur dans src/decor.js et CLE_REGLAGES dans src/config.js) et
@@ -43,7 +45,7 @@ const Editeur = (() => {
   racine.innerHTML = `
     <div id="edi-barre">
       <button data-a="salle1">Salle 1</button><button data-a="salle2">Salle 2</button>
-      <button data-a="plans">Plans</button><button data-a="objet">Objet</button>
+      <button data-a="plans">Plans</button><button data-a="objet">Objet</button><button data-a="plat">Plateformes</button>
       <button data-a="zoom-">Zoom −</button><span id="edi-zoom" style="padding:0 2px">×1,5</span><button data-a="zoom+">Zoom +</button>
       <span id="edi-compte" style="padding:0 6px">0 modification</span>
       <button data-a="copier">Copier le texte</button><button data-a="reset">Tout réinitialiser</button>
@@ -66,14 +68,24 @@ const Editeur = (() => {
       <div class="edi-ligne"><button data-a="supprimer">Supprimer</button><button data-a="annuler">Annuler</button></div>
       <div class="edi-ligne"><button data-a="remettre" style="width:100%">Remettre l'objet comme dans le code</button></div>
     </div>
+    <div id="edi-plat" class="edi-panneau">
+      <select id="edi-liste-p"></select>
+      <div id="edi-info-p"></div>
+      <div class="edi-ligne"><button data-a="pas">Pas : 10 px</button><button data-a="p-dupliquer">Dupliquer</button></div>
+      <div class="edi-ligne"><button data-rep="p:-1,0">◀</button><button data-rep="p:0,-1">▲</button><button data-rep="p:0,1">▼</button><button data-rep="p:1,0">▶</button></div>
+      <div class="edi-ligne"><button data-rep="p:w-">Largeur −</button><button data-rep="p:w+">Largeur +</button></div>
+      <div class="edi-ligne"><button data-a="p-ajouter">Ajouter</button><button data-a="p-supprimer">Supprimer</button></div>
+      <div class="edi-ligne"><button data-a="annuler" style="width:100%">Annuler</button></div>
+    </div>
     <textarea id="edi-texte" readonly></textarea>`;
   document.body.appendChild(racine);
   const $ = id => document.getElementById(id);
-  const panPlans = $('edi-plans'), panObjet = $('edi-objet'), liste = $('edi-liste'), info = $('edi-info'), texte = $('edi-texte'), modele = $('edi-modele');
+  const panPlans = $('edi-plans'), panObjet = $('edi-objet'), panPlat = $('edi-plat'), listeP = $('edi-liste-p'), infoP = $('edi-info-p'), liste = $('edi-liste'), info = $('edi-info'), texte = $('edi-texte'), modele = $('edi-modele');
   modele.innerHTML = D.modeles.map((m, i) => `<option value="${i}">${m.nom}</option>`).join('');
 
   // --- état ---
   let sel = null;            // identifiant de l'objet sélectionné (dans la salle active)
+  let selP = null;           // indice de la plateforme sélectionnée (salle 1) ou null
   let pas = 10;              // pas des flèches (1 ou 10 px)
   let solo = null;           // plan affiché seul (ou null)
   const fleches = new Set();
@@ -90,7 +102,8 @@ const Editeur = (() => {
   function inst() { empiler({ t: 'D' }); D.instantane(numero()); }
   function annuler() {
     const e = pile.pop(); if (!e) return;
-    if (e.t === 'D') D.annuler(); else { CONFIG[e.cle] = e.avant; sauverReglages(); majPlans(); }
+    if (e.t === 'P') { PlateformesEdit.restaurer(e.avant); reconstruireSolides(SALLES[1]); if (selP !== null && selP >= PLATEFORMES.length) selP = null; }
+    else if (e.t === 'D') D.annuler(); else { CONFIG[e.cle] = e.avant; sauverReglages(); majPlans(); }
     rafraichir();
   }
 
@@ -153,9 +166,10 @@ const Editeur = (() => {
   }
 
   // --- rafraîchissement du panneau « objet » ---
-  function rafraichir() {
-    const n = numero(), l = D.liste(n);
-    $('edi-compte').textContent = D.compter() + ' modification' + (D.compter() > 1 ? 's' : '') + (reglagesModifies().length ? ' + ' + reglagesModifies().length + ' réglage' + (reglagesModifies().length > 1 ? 's' : '') : '');
+  function rafraichir() { rafraichirObjet(); rafraichirPlat(); }
+  function rafraichirObjet() {
+    const n = numero(), l = D.liste(n), nb = D.compter() + PlateformesEdit.compter();
+    $('edi-compte').textContent = nb + ' modification' + (nb > 1 ? 's' : '') + (reglagesModifies().length ? ' + ' + reglagesModifies().length + ' réglage' + (reglagesModifies().length > 1 ? 's' : '') : '');
     liste.innerHTML = '<option value="">— choisir un élément —</option>' + l.map((o, i) =>
       `<option value="${o.id}"${o.id === sel ? ' selected' : ''}>${i + 1}. ${o.id}${o.masque ? ' (masqué)' : ''}${D.estBande(o) ? ' [bande]' : ''}</option>`).join('');
     const o = objetSel();
@@ -187,7 +201,33 @@ const Editeur = (() => {
     panObjet.querySelector('[data-a="pas"]').textContent = 'Pas : ' + pas + ' px';
     panObjet.querySelector('[data-a="masquer"]').textContent = o.masque ? 'Afficher' : 'Masquer';
   }
-  function selectionner(id) { sel = id; if (id) panObjet.style.display = 'block'; rafraichir(); }
+  function selectionner(id) { sel = id; selP = null; if (id) panObjet.style.display = 'block'; rafraichir(); }
+
+  // --- plateformes de la salle 1 (v2b) : les collisions sont reconstruites à chaque modification ---
+  const ptSel = () => (selP !== null ? PLATEFORMES[selP] || null : null);
+  function messageP(t) { infoP.dataset.msg = t; rafraichirPlat(); clearTimeout(messageP.m); messageP.m = setTimeout(() => { delete infoP.dataset.msg; rafraichirPlat(); }, 2500); }
+  // une plateforme doit rester dans la salle (au moins 20 px de large, épaisseur 20 px fixe)
+  const valideP = p => p.w >= 20 && p.x >= 0 && p.y >= 0 && p.x + p.w <= ROOM.width && p.y + p.h <= ROOM.height;
+  function majSolides() { reconstruireSolides(SALLES[1]); }
+  function appliquerP(i, patch, enregistrer) {              // renvoie vrai si accepté
+    const p = PLATEFORMES[i]; if (!p) return false;
+    const n = Object.assign({}, p, patch);
+    if (!valideP(n)) { messageP('Refusé : la plateforme doit rester dans la salle.'); return false; }
+    if (enregistrer) empiler({ t: 'P', avant: PlateformesEdit.instantane() });
+    PlateformesEdit.definir(PLATEFORMES.map((q, j) => (j === i ? n : q))); majSolides(); rafraichir();
+    return true;
+  }
+  function selectionnerP(i) { selP = i; sel = null; if (i !== null) panPlat.style.display = 'block'; rafraichir(); }
+  function rafraichirPlat() {
+    const salle1 = numero() === 1, p = ptSel();
+    listeP.innerHTML = '<option value="">— choisir une plateforme —</option>' + PLATEFORMES.map((q, i) => `<option value="${i}"${i === selP ? ' selected' : ''}>P${i + 1} (x ${Math.round(q.x)}, y ${Math.round(q.y)})</option>`).join('');
+    const msg = infoP.dataset.msg;
+    infoP.innerHTML = (msg ? `<b style="color:#ff9a8a">${msg}</b><br>` : '') + (!salle1 ? 'Pas de plateforme dans la salle 2 : passe en salle 1.'
+      : (p ? `<b>P${selP + 1}</b> : x ${Math.round(p.x)} · dessus y ${Math.round(p.y)} · largeur ${Math.round(p.w)} · épaisseur ${p.h}<br>Les piliers en bois ne bougent pas.` : 'Touche une plateforme (ou choisis-la dans la liste).'));
+    for (const b of panPlat.querySelectorAll('[data-rep],[data-a="p-dupliquer"],[data-a="p-supprimer"]')) b.disabled = !p;
+    panPlat.querySelector('[data-a="p-ajouter"]').disabled = !salle1;
+    panPlat.querySelector('[data-a="pas"]').textContent = 'Pas : ' + pas + ' px';
+  }
 
   // --- actions sur l'objet sélectionné ---
   function modifier(patchDe) {
@@ -210,6 +250,24 @@ const Editeur = (() => {
     if (a === 'quitter') return sortir();
     if (a === 'plans') { panPlans.style.display = panPlans.style.display === 'block' ? 'none' : 'block'; majPlans(); return; }
     if (a === 'objet') { panObjet.style.display = panObjet.style.display === 'block' ? 'none' : 'block'; return; }
+    if (a === 'plat') { panPlat.style.display = panPlat.style.display === 'block' ? 'none' : 'block'; return rafraichir(); }
+    if (a === 'p-ajouter') {                                 // nouvelle plateforme au centre de la vue (150 px de large)
+      const x = Math.round(cam.x + CONFIG.W / 2 - 75), y = Math.round(cam.y + CONFIG.H / 2);
+      const nouvelle = { x: Math.max(0, Math.min(ROOM.width - 150, x)), y: Math.max(0, Math.min(ROOM.height - 20, y)), w: 150, h: 20 };
+      empiler({ t: 'P', avant: PlateformesEdit.instantane() });
+      PlateformesEdit.definir(PLATEFORMES.concat([nouvelle])); majSolides(); return selectionnerP(PLATEFORMES.length - 1);
+    }
+    if (a === 'p-dupliquer' && ptSel()) {
+      const c = Object.assign({}, ptSel(), { x: ptSel().x + 24, y: ptSel().y - 24 });
+      if (!valideP(c)) return messageP('Refusé : la copie sortirait de la salle.');
+      empiler({ t: 'P', avant: PlateformesEdit.instantane() });
+      PlateformesEdit.definir(PLATEFORMES.concat([c])); majSolides(); return selectionnerP(PLATEFORMES.length - 1);
+    }
+    if (a === 'p-supprimer' && ptSel()) {
+      if (!confirm('Supprimer la plateforme P' + (selP + 1) + ' (et sa collision) ?')) return;
+      empiler({ t: 'P', avant: PlateformesEdit.instantane() });
+      PlateformesEdit.definir(PLATEFORMES.filter((q, j) => j !== selP)); majSolides(); return selectionnerP(null);
+    }
     if (a === 'salle1' || a === 'salle2') return allerSalle(a === 'salle1' ? 1 : 2);
     if (a === 'zoom-') return changerNiveau(1);
     if (a === 'zoom+') return changerNiveau(-1);
@@ -218,7 +276,7 @@ const Editeur = (() => {
     if (a === 'annuler') return annuler();
     if (a === 'reset') {
       if (confirm('Tout réinitialiser ? Toutes tes modifications du décor ET tes réglages seront perdus.')) {
-        D.reinitialiser(); pile.length = 0; sel = null;
+        D.reinitialiser(); PlateformesEdit.reinitialiser(); majSolides(); pile.length = 0; sel = null; selP = null;
         for (const [cle] of REGLAGES) CONFIG[cle] = CONFIG_DEFAUT[cle];
         sauverReglages(); majPlans(); rafraichir();
       }
@@ -247,6 +305,11 @@ const Editeur = (() => {
     }
   }
   function repeter(code) {          // flèches (déplacement), taille / échelle, début / fin de bande : ±pas
+    if (code.startsWith('p:')) {                                       // plateforme sélectionnée
+      const p = ptSel(); if (!p) return; const c = code.slice(2);
+      if (c === 'w-' || c === 'w+') return void appliquerP(selP, { w: Math.max(20, p.w + (c === 'w+' ? pas : -pas)) }, true);
+      const [dx, dy] = c.split(',').map(Number); return void appliquerP(selP, { x: p.x + dx * pas, y: p.y + dy * pas }, true);
+    }
     const o = objetSel(); if (!o) return;
     if (code === 't-' || code === 't+') {
       const s = code === 't+' ? 1 : -1;
@@ -262,9 +325,11 @@ const Editeur = (() => {
   // --- export : décor + réglages ---
   function texteExport() {
     const dec = D.exporter(), regs = reglagesModifies();
-    const lignes = regs.map(([cle]) => `${cle} : ${nombre(CONFIG_DEFAUT[cle])} → ${nombre(CONFIG[cle])}`);
-    if (!lignes.length) return dec;
-    return (dec === 'Aucune modification.' ? '' : dec + '\n\n') + 'RÉGLAGES (src/config.js) — ancienne valeur → nouvelle valeur\n' + lignes.join('\n');
+    const lignes = regs.map(([cle]) => `${cle} : ${nombre(CONFIG_DEFAUT[cle])} → ${nombre(CONFIG[cle])}`), parties = [];
+    if (dec !== 'Aucune modification.') parties.push(dec);
+    if (PlateformesEdit.exporter()) parties.push(PlateformesEdit.exporter());
+    if (lignes.length) parties.push('RÉGLAGES (src/config.js) — ancienne valeur → nouvelle valeur\n' + lignes.join('\n'));
+    return parties.length ? parties.join('\n\n') : 'Aucune modification.';
   }
   function copier() {
     const t = texteExport();
@@ -278,17 +343,25 @@ const Editeur = (() => {
   function allerSalle(n) {
     ROOM = SALLES[n];
     Object.assign(player, createPlayer(ROOM.spawn));
-    cam.x = cam.y = 0; borner(); sel = null; rafraichir();
+    cam.x = cam.y = 0; borner(); sel = null; selP = null; rafraichir();
   }
 
   // --- entrer / sortir ---
   function entrer() {
     if (api.actif || (typeof passage !== 'undefined' && passage)) return;
     api.actif = true; bouton.style.display = 'none'; racine.style.display = 'block';
-    panObjet.style.display = 'block'; panPlans.style.display = 'none';
+    panObjet.style.display = 'block'; panPlans.style.display = 'none'; panPlat.style.display = 'none';
     majPlans(); rafraichir();
   }
+  // si une plateforme a été posée sur le singe, on le remonte (au plus 600 px) pour qu'il ne reste pas coincé
+  function degagerSinge() {
+    if (ROOM.numero !== 1) return;
+    const dans = () => PLATEFORMES.some(s => player.x < s.x + s.w && player.x + player.w > s.x && player.y < s.y + s.h && player.y + player.h > s.y);
+    for (let i = 0; i < 600 && dans(); i++) player.y -= 1;
+    if (dans()) { Object.assign(player, createPlayer(ROOM.spawn)); }
+  }
   function sortir() {
+    degagerSinge();
     niveau = 0; appliquerZoom(ZOOM0);
     api.actif = false; geste = null; toutAfficher(); texte.style.display = 'none';
     racine.style.display = 'none'; bouton.style.display = 'block';
@@ -317,6 +390,7 @@ const Editeur = (() => {
     }
   });
   liste.addEventListener('change', () => selectionner(liste.value || null));
+  listeP.addEventListener('change', () => selectionnerP(listeP.value === '' ? null : +listeP.value));
   // maintenir un bouton fléché ou de taille : répétition
   let minuterie = null;
   racine.addEventListener('pointerdown', e => {
@@ -337,9 +411,16 @@ const Editeur = (() => {
   canvas.addEventListener('pointerdown', e => {
     if (!api.actif || geste) return;
     const p = monde(e), sous = PLANS.objets ? D.sous(ROOM, p.x, p.y) : [];
+    let iPlat = -1;                                           // plateforme sous le doigt (la plus devant d'abord) : prioritaire sur les objets
+    if (ROOM.numero === 1 && PLANS.plateformes) for (let i = PLATEFORMES.length - 1; i >= 0 && iPlat < 0; i--) {
+      const q = PLATEFORMES[i]; if (p.x >= q.x - 4 && p.x <= q.x + q.w + 4 && p.y >= q.y - 6 && p.y <= q.y + q.h + 6) iPlat = i;
+    }
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* non supporté */ }
     geste = { id: e.pointerId, cx: e.clientX, cy: e.clientY, bouge: false, sous, mode: 'camera', pret: false };
-    if (sous.length) {
+    if (iPlat >= 0) {
+      if (iPlat !== selP) selectionnerP(iPlat);
+      geste.mode = 'plat'; geste.orig = { x: PLATEFORMES[iPlat].x, y: PLATEFORMES[iPlat].y };
+    } else if (sous.length) {
       geste.dejaSel = sous.includes(sel);
       if (!geste.dejaSel) selectionner(sous[0]);
       geste.mode = 'objet';
@@ -352,7 +433,11 @@ const Editeur = (() => {
     if (!geste || e.pointerId !== geste.id) return;
     const k = echelle(), dx = e.clientX - geste.cx, dy = e.clientY - geste.cy;
     if (!geste.bouge && Math.hypot(dx, dy) < 6) return;        // sous 6 px : c'est un simple appui
-    if (geste.mode === 'objet') {
+    if (geste.mode === 'plat') {
+      const g = geste.orig;
+      if (!geste.pret) { empiler({ t: 'P', avant: PlateformesEdit.instantane() }); geste.pret = true; }
+      appliquerP(selP, { x: g.x + Math.round(dx * k), y: g.y + Math.round(dy * k) }, false);
+    } else if (geste.mode === 'objet') {
       const o = objetSel(); if (!o) return;
       if (!geste.pret) { inst(); geste.pret = true; }
       const g = geste.orig, ddx = Math.round(dx * k), ddy = Math.round(dy * k);
@@ -402,6 +487,15 @@ const Editeur = (() => {
     if (!api.actif) return;
     ctx.save();
     ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+    if (room.numero === 1 && PLANS.plateformes) PLATEFORMES.forEach((q, i) => {      // cadres des plateformes (jaune = sélectionnée)
+      if (q.x > camera.x + CONFIG.W || q.x + q.w < camera.x || q.y > camera.y + CONFIG.H || q.y + q.h < camera.y) return;
+      const choisi = i === selP;
+      ctx.setLineDash(choisi ? [] : [4 / CONFIG.ZOOM * 1.5, 3 / CONFIG.ZOOM * 1.5]);
+      ctx.strokeStyle = choisi ? 'rgba(255, 220, 90, 1)' : 'rgba(120, 220, 255, 0.55)'; ctx.lineWidth = (choisi ? 2.5 : 1) / CONFIG.ZOOM;
+      ctx.strokeRect(q.x, q.y, q.w, q.h);
+      ctx.font = (11 / CONFIG.ZOOM * 1.3) + 'px sans-serif'; ctx.fillStyle = choisi ? 'rgba(255, 220, 90, 1)' : 'rgba(120, 220, 255, 0.9)';
+      ctx.fillText('P' + (i + 1), q.x, q.y - 4 / CONFIG.ZOOM);
+    });
     for (const o of D.liste(room.numero)) {
       const r = D.rect(room, o); if (!r) continue;
       if (r.x > camera.x + CONFIG.W || r.x + r.w < camera.x || r.y > camera.y + CONFIG.H || r.y + r.h < camera.y) continue;
