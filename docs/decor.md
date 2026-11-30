@@ -91,3 +91,75 @@ Génère une image au format paysage 1536×1024. Style dessin cartoon fait main 
 ```
 Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, aspect gouache, ambiance de vieille mine sous une montagne, vue à moyenne distance, contours un peu plus marqués. Sans texte, sans personnage, sans filigrane. Une longue bande de roche de grotte qui descend du bord HAUT de l'image et s'étend sur toute la largeur : une masse de roche continue occupe tout le haut de l'image (environ 40 % de la hauteur), et de cette masse pendent de grosses stalactites, des racines épaisses, des chaînes et des poutres de mine cassées. Tout est relié à la masse du haut, rien ne flotte. Couleurs sombres bleu-brun (#2a2833 à #3d3340), un peu de mousse sèche, contraste modéré, plus sombre et plus net que le fond lointain. La bande doit se répéter à l'horizontale sans raccord visible entre le bord gauche et le bord droit. Sur fond vert uni #00FF00 sous la roche, sans ombre portée, sans dégradé.
 ```
+
+---
+
+# Salle 2 : transition mine → forêt (toujours dans une grotte)
+
+Objectif : passer de la mine à une forêt souterraine **sans brutalité**. La forêt reste dans une grotte : pas de ciel, pas de soleil, pas d'horizon ; la lumière vient des lanternes, de champignons lumineux et de quelques lucioles. Le décor de la salle 1 (roche, bois, étais, lanternes, rails) est **réutilisé et envahi progressivement** par la végétation (mousse, racines, lianes, champignons), d'ouest en est. Le code fait le dégradé : il fond l'image « mine » vers l'image « forêt » selon la position dans la salle.
+
+**Important : fond MAGENTA pour les plantes.** Ces images contiennent beaucoup de vert : le fond vert `#00FF00` les abîmerait. Pour les images 14, 16, 17, 18, 19, 20, 21 et 22, utilise un **fond magenta uni `#FF00FF`** (écrit dans le prompt). Je ferai évoluer `outils/preparer_images.py` pour retirer le magenta quand les images arriveront. Les images 15 est une texture opaque (pas de fond).
+
+Palette de la forêt : vert mousse sombre et peu saturé (`#2f4a2a`, `#4f6b2f`, `#7a9a3a`), bleu-gris froid de la roche (comme la salle 1), **un peu de bois brun chaud** (`#4a3220`, `#6b4a2e`) pour garder la parenté avec la mine, et **turquoise lumineux** (`#3fd6b5`) seulement pour les champignons lumineux.
+
+Même conversation ChatGPT que les images précédentes si possible (cohérence du style). **Priorité : images 14 à 19** (indispensables). Les images 20 à 22 sont des bonus.
+
+## 14. Bord de roche forêt — `bord_foret.png` (paysage 1536×1024)
+
+```
+Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte (aucun ciel, aucune lumière du jour). Sans texte, sans personnage, sans filigrane. Une bande horizontale de bord de roche de grotte envahie par la végétation, vue de profil comme le dessus d'un sol rocheux, qui s'étend sur toute la largeur de l'image, de gauche à droite, au milieu de l'image, et fait environ 350 pixels de haut. Même construction que le bord de roche de mine : en haut de la bande, un bord irrégulier avec de petits cailloux, des pierres qui dépassent et des fissures, mais ici recouvert d'une épaisse mousse vert sombre (tons #2f4a2a, #4f6b2f, #7a9a3a), de petites touffes d'herbe de grotte, de fines racines qui rampent et de minuscules champignons ; un fin liseré plus clair sur le bord supérieur. En dessous : de la roche brun foncé et gris-bleu avec des veines, des fissures et des racines, sur environ quatre fois la hauteur du bord irrégulier. Le motif doit se répéter à l'horizontale sans raccord visible entre le bord gauche et le bord droit. Sur fond magenta uni #FF00FF, sans ombre portée, sans dégradé.
+```
+
+## 15. Mur de fond forêt — `fond_foret.png` (carré 1024×1024)
+
+```
+Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, aspect gouache, ambiance de forêt souterraine dans une grotte, très sombre. Sans texte, sans personnage, sans filigrane. Texture de grande paroi de grotte vue de face à plat, en bleu-gris foncé (tons #1c2230, #2a3347 et #3a4560) avec une légère teinte vert-bleu, peu saturée, faible contraste, sur laquelle de très grosses racines et de vieux troncs sombres, flous et lointains, descendent à la verticale, avec un voile de brume. Aucune lueur, aucun ciel, aucun horizon, aucun sol, aucun élément qui se détache nettement du fond : la texture remplit toute l'image de façon uniforme et doit rester discrète. Motif répétable dans tous les sens, sans raccord visible entre les bords opposés.
+```
+
+## 16. Étai de mine envahi — `etai_envahi.png` (portrait 1024×1536)
+
+```
+Génère une image au format portrait 1024×1536. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. Un étai de mine vertical en bois brut avec des ferrures et des clous (même style qu'un étai de vieille mine : poteau en bois, bandes de fer rouillé à rivets), vue de face, qui occupe toute la hauteur de l'image, mais ENVAHI par la forêt : de la mousse vert sombre sur le haut et sur les côtés, des racines qui s'enroulent autour du poteau et descendent au sol, quelques lianes fines, et un petit groupe de champignons au pied. Le bois et le fer restent bien visibles : c'est encore un étai de mine, qui se fait avaler par la nature. Sur fond magenta uni #FF00FF, sans ombre portée, sans dégradé.
+```
+
+## 17. Racines qui pendent du plafond — `racines_plafond.png` (paysage 1536×1024)
+
+```
+Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. Un enchevêtrement de grosses racines brunes, de fines racines et de lianes qui pendent du bord HAUT de l'image et s'étendent sur toute la largeur : elles sont toutes attachées à une masse continue de racines et de roche en haut de l'image (environ 25 % de la hauteur) et descendent à des longueurs différentes, certaines avec de la mousse vert sombre et de petites feuilles. Rien ne flotte : tout part du bord haut. La bande doit se répéter à l'horizontale sans raccord visible entre le bord gauche et le bord droit. Sur fond magenta uni #FF00FF sous les racines, sans ombre portée, sans dégradé.
+```
+
+## 18. Racines et mousse au sol — `racines_sol.png` (paysage 1536×1024)
+
+```
+Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. Une bande basse de végétation de sol qui s'étend sur toute la largeur de l'image, posée sur le bord BAS de l'image : de grosses racines qui rampent et s'arquent, des tapis de mousse vert sombre, de petites touffes d'herbe de grotte et quelques cailloux, le tout d'environ 250 pixels de haut au maximum, vue de côté. Tout repose sur le bord bas, rien ne flotte. La bande doit se répéter à l'horizontale sans raccord visible entre le bord gauche et le bord droit. Sur fond magenta uni #FF00FF au-dessus de la végétation, sans ombre portée, sans dégradé.
+```
+
+## 19. Champignons lumineux — `champignons.png` (carré 1024×1024)
+
+```
+Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. Un groupe de champignons de grotte lumineux de tailles différentes (un grand, deux moyens, quelques petits) posés sur un petit tas de mousse et de racines, vus de face. Les chapeaux sont turquoise lumineux (#3fd6b5) avec des points clairs et un dessous plus pâle, les pieds sont crème pâle ; un seul groupe centré. Dessine seulement les champignons eux-mêmes, sans halo ni aura autour (la lueur sera ajoutée par le jeu). Sur fond magenta uni #FF00FF, sans ombre portée, sans dégradé.
+```
+
+## 20. Fougères et plantes de grotte (bonus) — `fougeres.png` (carré 1024×1024)
+
+```
+Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. Un bouquet de grandes fougères et de larges feuilles de plantes de grotte vert sombre (tons #2f4a2a, #4f6b2f, #7a9a3a), qui sortent d'un petit tas de mousse et de racines posé au bas de l'image, vu de face, un seul groupe centré. Sur fond magenta uni #FF00FF, sans ombre portée, sans dégradé.
+```
+
+## 21. Rails envahis (bonus) — `rails_envahis.png` (paysage 1536×1024)
+
+```
+Génère une image au format paysage 1536×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. Une bande horizontale de vieux rails de mine avec traverses en bois (même style que des rails de mine), vue de côté, qui se prolonge de gauche à droite jusqu'aux bords de l'image, au milieu de l'image, mais cassée et envahie : traverses pourries, rails rouillés tordus par endroits, mousse vert sombre, racines qui passent par-dessus et petites touffes d'herbe. Le motif doit se répéter à l'horizontale sans raccord visible entre le bord gauche et le bord droit. Sur fond magenta uni #FF00FF, sans ombre portée, sans dégradé.
+```
+
+## 22. Lanterne moussue (bonus) — `lanterne_mousse.png` (carré 1024×1024)
+
+```
+Génère une image au format carré 1024×1024. Style dessin cartoon fait main pour jeu vidéo 2D, contours épais brun foncé, couleurs un peu désaturées, aspect gouache, ambiance de forêt souterraine dans une grotte. Sans texte, sans personnage, sans filigrane. La même vieille lanterne de mineur en métal que dans la mine, avec sa flamme jaune-orangé qui brille, suspendue à une courte chaîne, vue de face, mais couverte de mousse vert sombre sur le dessus, avec une racine fine enroulée autour de la chaîne et un petit champignon turquoise sur le toit ; un seul objet centré. Sur fond magenta uni #FF00FF, sans ombre portée, sans dégradé.
+```
+
+## Ce que fera le code (étape 3, après réception des images)
+
+- Dégradé le long de la salle 2 (entrée = mine, sortie = forêt) : fondu de `bord_roche` vers `bord_foret`, de `fond_mur` vers `fond_foret`, teinte et lumière qui passent du bleu-gris au vert-turquoise.
+- Au début de la salle : étais et lanternes de la mine ; au milieu : `etai_envahi`, `lanterne_mousse`, rails envahis, racines qui commencent à pendre ; à la fin : racines, mousse, fougères et champignons lumineux (qui éclairent), lucioles.
+- L'outil `outils/preparer_images.py` sera adapté au fond magenta. Aucune image n'est utilisée tant qu'elle n'est pas dans `assets/decor/`.
