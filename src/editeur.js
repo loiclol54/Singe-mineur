@@ -25,6 +25,7 @@ const Editeur = (() => {
     ['OPACITE_COUCHE_1', 'Couches', 'Couche lointaine : opacité', 0.05, 0, 1], ['OPACITE_COUCHE_2', 'Couches', 'Couche moyenne : opacité', 0.05, 0, 1],
     ['PARALLAX_COUCHE_1', 'Couches', 'Couche lointaine : défilement', 0.01, 0, 1], ['PARALLAX_COUCHE_2', 'Couches', 'Couche moyenne : défilement', 0.01, 0, 1],
     ['BORD_OPACITE', 'Bords de roche', 'Opacité', 0.05, 0, 1], ['BORD_PROFONDEUR', 'Bords de roche', 'Épaisseur (px)', 4, 20, 200],
+    ['CONTOUR_EPAISSEUR', 'Bords de roche', 'Trait de contour (px)', 1, 0, 16],
     ['PUITS_CADRES', 'Puits', 'Cadres : opacité', 0.05, 0, 1], ['PUITS_PROFONDEUR', 'Puits', 'Assombrissement du bas', 0.05, 0, 1],
     ['OBSCURITE', 'Lumière', 'Obscurité', 0.05, 0, 1], ['LUMIERE_SINGE', 'Lumière', 'Rayon autour du singe', 20, 0, 600],
     ['LUMIERE_LANTERNE', 'Lumière', 'Rayon des lanternes', 20, 0, 600], ['VIGNETTE', 'Lumière', 'Vignettage', 0.05, 0, 1],
