@@ -713,7 +713,7 @@ const Decor = (() => {
   // Mur de fond : roche peinte de la salle teintée froid + brume (fond_mur.png) fusionnées en une tuile, puis boisages et couches de profondeur.
   // Sans roche.png : fond_mur.png seul ; sans aucune des deux : dégradé sombre.
   // Appelée par drawRoom (room.js), à l'intérieur du contour de la grotte. Même parallaxe (PARALLAX_FOND) pour les deux.
-  function dessinerFond(ctx, cam, room) {
+  function dessinerFondMine(ctx, cam, room) {
     const rx = Math.round(cam.x), ry = Math.round(cam.y), p = CONFIG.PARALLAX_FOND;
     const pose = (nom, source) => {
       const motif = motifs[nom] || (motifs[nom] = ctx.createPattern(source, 'repeat'));
@@ -743,21 +743,98 @@ const Decor = (() => {
     if (PLANS.couches) dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[0]);
     if (PLANS.boisage) dessinerBoisage(ctx, cam, BOISAGES[1]);
     if (PLANS.couches) dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
-    if (PLANS.fond) dessinerFondForet(ctx, cam, room);   // salle 2 : le mur de la forêt gagne peu à peu sur celui de la mine
-    if (PLANS.couches) dessinerArriereForet(ctx, cam, room);   // salle 2 : arbres lointains et proches de la forêt
+  }
+
+  // Fond complet. Salle 2 avec BRECHE_X > 0 : la mine (mur, boisage) s'arrête sur un bord déchiré, la forêt (mur, arbres) occupe tout le reste,
+  // SANS fondu : deux zones découpées par le tracé de la brèche. BRECHE_X = 0 : ancien comportement (fondu entre FORET_X0 et FORET_X1).
+  function dessinerFond(ctx, cam, room) {
+    const br = breche(room);
+    if (!br) {
+      dessinerFondMine(ctx, cam, room);
+      if (PLANS.fond) dessinerFondForet(ctx, cam, room, false);   // salle 2 : le mur de la forêt gagne peu à peu sur celui de la mine
+      if (PLANS.couches) dessinerArriereForet(ctx, cam, room, false);   // salle 2 : arbres lointains et proches de la forêt
+      return;
+    }
+    const mine = cam.x < br.xMax + 4, foret = cam.x + CONFIG.W > br.xMin - 4, les2 = mine && foret;
+    if (mine) {
+      if (les2) { ctx.save(); ctx.clip(br.cheminMine); }
+      dessinerFondMine(ctx, cam, room);
+      if (les2) ctx.restore();
+    }
+    if (foret) {
+      if (les2) { ctx.save(); ctx.clip(br.cheminForet); }
+      if (PLANS.fond) dessinerFondForet(ctx, cam, room, true);
+      else { ctx.fillStyle = '#0b0d12'; ctx.fillRect(Math.round(cam.x) - 10, Math.round(cam.y) - 10, CONFIG.W + 20, CONFIG.H + 20); }
+      if (PLANS.couches) dessinerArriereForet(ctx, cam, room, true);
+      if (les2) ctx.restore();
+    }
+    if (les2 && PLANS.fond) ctx.drawImage(br.deco, br.dx, br.dy);   // le bord déchiré, par-dessus les deux zones
+  }
+
+  // --- La brèche (salle 2) : tracé vertical irrégulier à BRECHE_X (graine fixe) + bord habillé (ombre, contour, planches cassées, mousse) ---
+  const breches = {};
+  function breche(room) {
+    if (!room || room.numero !== 2 || !(CONFIG.BRECHE_X > 0) || !degrade(room)) return null;
+    const cle = [CONFIG.BRECHE_X, CONFIG.BRECHE_IRREGULARITE, room.height].join('|');
+    if (breches[cle]) return breches[cle];
+    const alea = aleatoire(77), A = CONFIG.BRECHE_IRREGULARITE, y0 = -60, y1 = room.height + 60, pas = 6, pts = [];
+    let saut = 0;
+    for (let y = y0; y <= y1; y += pas) {
+      if (Math.round((y - y0) / pas) % 3 === 0) saut = (alea() - 0.5) * A * 0.7;      // petites marches, comme des planches arrachées
+      const x = CONFIG.BRECHE_X + A * (0.55 * Math.sin(y * 0.021 + 1.3) + 0.35 * Math.sin(y * 0.057 + 0.4)) + saut;
+      pts.push([Math.round(x), y]);
+    }
+    const xs = pts.map(q => q[0]), xMin = Math.min(...xs), xMax = Math.max(...xs), G = -400, D = room.width + 400;
+    const chemin = gauche => {                                                      // zone de la mine (gauche) ou de la forêt (droite)
+      const c = new Path2D(); c.moveTo(gauche ? G : D, y0 - 200);
+      c.lineTo(pts[0][0], y0 - 200);
+      for (const [x, y] of pts) c.lineTo(x, y);
+      c.lineTo(pts[pts.length - 1][0], y1 + 200); c.lineTo(gauche ? G : D, y1 + 200); c.closePath();
+      return c;
+    };
+    const cheminMine = chemin(true), cheminForet = chemin(false);
+    // bord habillé, dessiné une seule fois sur un calque en coordonnées du monde
+    const dx = xMin - 50, dy = y0, w = xMax - xMin + 100, h = y1 - y0;
+    const deco = document.createElement('canvas'); deco.width = w; deco.height = h;
+    const g = deco.getContext('2d');
+    g.translate(-dx, -dy);
+    const trace = () => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
+    g.save(); g.clip(cheminMine);                                                   // ombre portée côté mine
+    g.lineJoin = 'round'; g.strokeStyle = 'rgba(0, 0, 0, 0.13)';
+    for (const l of [70, 48, 28]) { g.lineWidth = l; trace(); g.stroke(); }
+    g.restore();
+    g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#1a120c'; trace(); g.stroke();   // contour sombre
+    g.lineWidth = 2; g.strokeStyle = '#4b3523'; g.save(); g.translate(-3, 0); trace(); g.stroke(); g.restore();   // liseré de bois côté mine
+    const bord = y => pts[Math.max(0, Math.min(pts.length - 1, Math.round((y - y0) / pas)))][0];
+    for (let y = y0 + 20; y < y1 - 10; y += 38 + alea() * 56) {                      // planches cassées qui dépassent dans l'ouverture
+      const x = bord(y), len = 16 + alea() * 22, ep = 8 + alea() * 4, ang = (alea() - 0.5) * 0.5;
+      g.save(); g.translate(x - 4, y); g.rotate(ang);
+      g.fillStyle = '#5b3f26'; g.fillRect(0, -ep / 2, len + 4, ep);
+      g.fillStyle = '#8a6a45'; g.fillRect(0, -ep / 2, len + 4, 2);
+      g.lineWidth = 2; g.strokeStyle = '#1b120b'; g.strokeRect(0, -ep / 2, len + 4, ep);
+      g.fillStyle = '#9a8f80'; g.beginPath(); g.arc(6, 0, 1.3, 0, 7); g.fill();     // clou
+      g.restore();
+    }
+    for (let y = y0 + 8; y < y1; y += 14 + alea() * 30) {                            // mousse et gouttes de mousse le long du bord
+      const x = bord(y), l = 6 + alea() * 8, d = 8 + alea() * 18;
+      g.beginPath(); g.moveTo(x - 2, y); g.quadraticCurveTo(x + l, y - 2, x + l * 0.8, y + d * 0.5); g.quadraticCurveTo(x + l * 0.5, y + d, x + 2, y + d * 0.7); g.quadraticCurveTo(x - 1, y + d * 0.3, x - 2, y);
+      g.fillStyle = '#4f6b2f'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#2f4a2a'; g.stroke();
+      g.fillStyle = '#7a9a3a'; g.fillRect(x - 1, y + 1, Math.max(1, l * 0.4), 1.5);
+    }
+    return (breches[cle] = { pts, xMin, xMax, cheminMine, cheminForet, deco, dx, dy });
   }
 
   // Salle 2 : le mur de fond de la forêt (fond_foret.png, même parallaxe) apparaît en fondu entre FORET_X0 et FORET_X1 et
   // recouvre peu à peu le mur et le boisage de la mine ; une teinte vert-turquoise gagne aussi le fond. Dessinée sur un calque
   // de la taille de l'écran masqué par un dégradé horizontal (seulement tant que le dégradé est visible).
   let calqueForet = null;
-  function dessinerFondForet(ctx, cam, room) {
+  function dessinerFondForet(ctx, cam, room, force) {   // force : zone de forêt de la brèche (mur plein et teinte pleine, sans dégradé)
     const deg = degrade(room), img = images['fond_foret.png'];
-    if (!deg || cam.x + CONFIG.W <= deg.x0) return;                       // pas encore visible : rien à faire
+    if (!deg || (!force && cam.x + CONFIG.W <= deg.x0)) return;                       // pas encore visible : rien à faire
     const rx = Math.round(cam.x), ry = Math.round(cam.y), p = CONFIG.PARALLAX_FOND, e = CONFIG.FORET_FOND_ECHELLE;
     if (img && CONFIG.FORET_FOND_OPACITE > 0) {
       const motif = motifs.foret || (motifs.foret = ctx.createPattern(img, 'repeat'));
-      if (cam.x >= deg.x1) {                                              // tout le dégradé est derrière nous : fond de forêt plein
+      if (force || cam.x >= deg.x1) {                                     // tout le dégradé est derrière nous : fond de forêt plein
         motif.setTransform(new DOMMatrix().translate(Math.round(rx * (1 - p)), Math.round(ry * (1 - p))).scale(e, e));
         ctx.globalAlpha = CONFIG.FORET_FOND_OPACITE;
         ctx.fillStyle = motif; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
@@ -776,7 +853,9 @@ const Decor = (() => {
         ctx.drawImage(calqueForet, rx, ry);
       }
     }
-    if (CONFIG.FORET_TEINTE_FOND_OPACITE > 0) {                           // teinte vert-turquoise qui gagne le fond
+    if (force && CONFIG.FORET_TEINTE_FOND_OPACITE > 0) {                  // brèche : teinte pleine dans toute la zone de forêt
+      ctx.fillStyle = 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', ' + CONFIG.FORET_TEINTE_FOND_OPACITE + ')'; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+    } else if (CONFIG.FORET_TEINTE_FOND_OPACITE > 0) {                    // teinte vert-turquoise qui gagne le fond
       const d = ctx.createLinearGradient(deg.x0, 0, deg.x1, 0);
       d.addColorStop(0, 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', 0)'); d.addColorStop(1, 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', ' + CONFIG.FORET_TEINTE_FOND_OPACITE + ')');
       ctx.fillStyle = d; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
@@ -805,10 +884,10 @@ const Decor = (() => {
     const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.globalAlpha = Math.min(1, CONFIG[c.opacite]); g.drawImage(img, 0, 0, w, h);
     return (tuilesArriere[cle] = cv);
   }
-  function dessinerArriereForet(ctx, cam, room) {
+  function dessinerArriereForet(ctx, cam, room, force) {   // force : zone de forêt de la brèche (toujours pleine opacité, sans masque)
     const deg = degrade(room);
-    if (!deg || !CONFIG.ARRIERE_FORET || cam.x + CONFIG.W <= deg.x0) return;    // salle 1, coupé, ou pas encore visible
-    const rx = Math.round(cam.x), ry = Math.round(cam.y), plein = cam.x >= deg.x1;   // plein : tout le dégradé est derrière nous
+    if (!deg || !CONFIG.ARRIERE_FORET || (!force && cam.x + CONFIG.W <= deg.x0)) return;    // salle 1, coupé, ou pas encore visible
+    const rx = Math.round(cam.x), ry = Math.round(cam.y), plein = force || cam.x >= deg.x1;   // plein : tout le dégradé est derrière nous
     let cible = ctx, ox = 0, oy = 0;
     if (!plein) {                                                              // dégradé visible : on dessine sur un calque puis on le masque
       if (!calqueArriere) calqueArriere = document.createElement('canvas');

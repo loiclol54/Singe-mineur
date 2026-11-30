@@ -105,6 +105,9 @@ const CONFIG = {
   FORET_TEINTE_FOND: '24, 70, 54',   // teinte vert-turquoise qui gagne le fond (R, V, B)
   FORET_TEINTE_FOND_OPACITE: 0.2,    // opacité maximale de cette teinte (0 = aucune)
   OBSCURITE_FORET: '2, 9, 7',  // couleur de l'obscurité au bout de la salle 2 (R, V, B) ; elle passe de la teinte chaude de la mine à celle-ci
+  // Brèche de la salle 2 : la mine s'arrête sur un bord déchiré, la forêt commence derrière (sans fondu de fond)
+  BRECHE_X: 1000,          // position du bord (px de la salle) ; 0 = ancien fondu entre FORET_X0 et FORET_X1
+  BRECHE_IRREGULARITE: 26, // amplitude du bord déchiré (px ; 0 = bord droit)
   // Arrière-plan de forêt de la salle 2 (arbres lointains et proches à parallaxe, entre FORET_X0 et FORET_X1 puis jusqu'au bout)
   ARRIERE_FORET: 1,                // 0 = coupé (la salle 2 retrouve exactement l'ancien rendu)
   ARRIERE_FORET_OPACITE_1: 0.75,   // arbres lointains (brumeux) : opacité maximale (0 = cachés)
