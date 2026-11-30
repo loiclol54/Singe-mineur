@@ -76,10 +76,11 @@ function draw() {
   SingeLisibilite.preparer(player);
   SingeLisibilite.dessinerMonde(ctx);
   ctx.restore();
-  Ambiance.particules(ctx, cam);
+  Ambiance.particules(ctx, cam, ROOM);
   Lumiere.dessiner(ctx, cam, player, performance.now() / 1000);
   SingeLisibilite.dessinerAutoeclairage(ctx, cam);
   Ambiance.faisceaux(ctx, cam, ROOM);
+  Ambiance.lucioles(ctx, cam, ROOM);       // salle 2 : lucioles de la forêt, brillantes même dans l'obscurité
   Ambiance.vignette(ctx);
   ctx.restore();                           // fin du zoom : le texte de debug garde sa taille à l'écran
   const noir = opaciteNoir();   // fondu noir du changement de salle

@@ -108,7 +108,12 @@ const Ambiance = (() => {
   }
 
   // À appeler en coordonnées d'écran, après le singe et avant le premier plan.
-  function particules(ctx, cam) {
+  // Dans la salle 2, la mine devient forêt : les braises (mine) s'éteignent et la poussière devient pâle et verdâtre
+  // selon la position dans la salle (part de forêt 0 → 1 entre FORET_X0 et FORET_X1 ; toujours 0 dans la salle 1).
+  const partForet = (deg, x) => deg ? Math.min(1, Math.max(0, (x - deg.x0) / (deg.x1 - deg.x0))) : 0;
+
+  function particules(ctx, cam, room) {
+    const deg = room ? Decor.degrade(room) : null;
     const t = performance.now() / 1000;
     const dt = tPrec === null ? 0 : Math.min(0.05, t - tPrec);
     const dcx = camPrec ? cam.x - camPrec.x : 0, dcy = camPrec ? cam.y - camPrec.y : 0;
@@ -121,13 +126,19 @@ const Ambiance = (() => {
     ctx.save();
     ctx.fillStyle = '#ebdcbe';                       // poussière : beige pâle
     for (const p of poussieres) {
+      if (deg) {                                      // salle 2 : la poussière beige devient vert pâle
+        const f = partForet(deg, cam.x + p.x);
+        ctx.fillStyle = 'rgb(' + Math.round(235 - 55 * f) + ',' + Math.round(220 + 10 * f) + ',' + Math.round(190 - 10 * f) + ')';
+      }
       ctx.globalAlpha = 0.5 * (0.5 + 0.5 * Math.sin(t * p.vitesse + p.phase));
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832); ctx.fill();
     }
     ctx.globalCompositeOperation = 'lighter';        // braises : orange, additif
     ctx.fillStyle = '#ff9632';
     for (const p of braises) {
-      const a = 0.3 + 0.6 * (0.5 + 0.5 * Math.sin(t * p.vitesse * 2 + p.phase));
+      const reste = deg ? 1 - partForet(deg, cam.x + p.x) : 1;   // salle 2 : les braises s'éteignent dans la forêt
+      if (reste < 0.02) continue;
+      const a = (0.3 + 0.6 * (0.5 + 0.5 * Math.sin(t * p.vitesse * 2 + p.phase))) * reste;
       ctx.globalAlpha = a * 0.25;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, 6.2832); ctx.fill();   // petit halo
       ctx.globalAlpha = a;
@@ -176,5 +187,48 @@ const Ambiance = (() => {
     ctx.restore();
   }
 
-  return { ombreContour, vignette, particules, faisceaux };
+  // --- 5. Lucioles de la forêt (salle 2) : petits points lumineux qui flottent près de leur point d'attache ---
+  // Elles vivent dans le monde (pas à l'écran), à l'intérieur de la grotte, surtout à droite du dégradé mine → forêt.
+  // Dessinées en additif APRÈS la lumière : elles brillent même dans l'obscurité.
+  const lucioles = [];
+  let luciolesSalle = null, luciolesN = -1;
+  function preparerLucioles(room, n, deg) {
+    luciolesSalle = room; luciolesN = n; lucioles.length = 0;
+    let a = 12345;                                   // générateur à graine : mêmes positions à chaque lancement
+    const alea = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let essais = 0; lucioles.length < n && essais < n * 20; essais++) {
+      const x = deg.x0 + 100 + alea() * (room.width - 80 - deg.x0 - 100);
+      const lim = Decor.limitesSalle(room, x), marge = 28;
+      if (lim.sol - lim.plafond < 2 * marge + 20) continue;   // couloir trop bas : on tire un autre point
+      lucioles.push({ hx: x, hy: lim.plafond + marge + alea() * (lim.sol - lim.plafond - 2 * marge),
+                      ax: 14 + alea() * 36, ay: 6 + alea() * 16, wx: 0.25 + alea() * 0.5, wy: 0.3 + alea() * 0.6,
+                      px: alea() * 6.28, py: alea() * 6.28, pc: alea() * 6.28, vc: 0.8 + alea() * 1.6, r: 1.1 + alea() * 0.9 });
+    }
+  }
+  function lucioles_(ctx, cam, room) {
+    const deg = Decor.degrade(room), n = Math.max(0, Math.round(CONFIG.LUCIOLES || 0));
+    if (!deg || !n) return;
+    if (luciolesSalle !== room || luciolesN !== n) preparerLucioles(room, n, deg);
+    const t = performance.now() / 1000;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of lucioles) {
+      const f = partForet(deg, l.hx);                // rares au début du dégradé, plus nombreuses dans la forêt
+      const x = l.hx + l.ax * Math.sin(t * l.wx + l.px), lim = Decor.limitesSalle(room, x);
+      const y = Math.min(lim.sol - 12, Math.max(lim.plafond + 12, l.hy + l.ay * Math.sin(t * l.wy + l.py)));
+      const sx = x - cam.x, sy = y - cam.y;
+      if (sx < -20 || sx > L + 20 || sy < -20 || sy > H + 20) continue;
+      const a = f * (0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * l.vc + l.pc), 2));   // scintillement
+      if (a < 0.02) continue;
+      const d = ctx.createRadialGradient(sx, sy, 0, sx, sy, l.r * 6);
+      d.addColorStop(0, 'rgba(' + CONFIG.LUCIOLES_COULEUR + ', ' + (0.5 * a) + ')');
+      d.addColorStop(1, 'rgba(' + CONFIG.LUCIOLES_COULEUR + ', 0)');
+      ctx.fillStyle = d; ctx.fillRect(sx - l.r * 6, sy - l.r * 6, l.r * 12, l.r * 12);
+      ctx.fillStyle = 'rgba(255, 255, 230, ' + a + ')';
+      ctx.beginPath(); ctx.arc(sx, sy, l.r, 0, 6.2832); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  return { ombreContour, vignette, particules, faisceaux, lucioles: lucioles_ };
 })();

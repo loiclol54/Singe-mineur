@@ -888,6 +888,12 @@ const Decor = (() => {
   }
   const yDuProfil = (tab, x) => { const t = Math.max(0, Math.min(tab.length - 1.001, x / 2)), i = Math.floor(t); return tab[i] + (tab[i + 1] - tab[i]) * (t - i); };
 
+  // y du plafond et du sol de la salle à l'abscisse x (pour placer des éléments à l'intérieur de la grotte)
+  function limitesSalle(room, x) {
+    const P = profilsSalle(room);
+    return { plafond: yDuProfil(P.plafond, x), sol: yDuProfil(P.sol, x) };
+  }
+
   // Images de la forêt assombries et teintées UNE fois (sprite en cache, vidé quand une image arrive)
   let spritesForet = {};
   function spriteForet(nom, assombrir) {
@@ -1228,5 +1234,5 @@ const Decor = (() => {
     ctx.restore();
   }
 
-  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, degrade, tuileBoisage: nom => tuiles[nom] || null };
+  return { images, DECOR, dessinerPuits, dessinerRoche, dessinerFond, dessinerObjets, dessinerBords, lumieres, degrade, limitesSalle, tuileBoisage: nom => tuiles[nom] || null };
 })();
