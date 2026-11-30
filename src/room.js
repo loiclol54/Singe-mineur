@@ -243,9 +243,11 @@ function drawRoom(ctx, room, cam) {
   ctx.clip(room.chemin, 'evenodd');
   Decor.dessinerFond(ctx, cam, room);
   ctx.restore();
-  // contour de la grotte
-  ctx.strokeStyle = '#3d2d1c'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
-  ctx.stroke(room.chemin);
+  // contour de la grotte (trait brun foncé ; invisible par défaut, voir CONTOUR_EPAISSEUR dans src/config.js)
+  if (CONFIG.CONTOUR_EPAISSEUR > 0) {
+    ctx.strokeStyle = '#3d2d1c'; ctx.lineWidth = CONFIG.CONTOUR_EPAISSEUR; ctx.lineJoin = 'round';
+    ctx.stroke(room.chemin);
+  }
   // sorties vers d'autres salles
   ctx.fillStyle = 'rgba(255, 210, 90, 0.35)';
   for (const e of room.exits) {

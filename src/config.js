@@ -90,6 +90,7 @@ const CONFIG = {
   PAUSE_NOIRE: 0.15,       // changement de salle : pause à l'écran noir (secondes)
   FONDU_ENTRANT: 0.5,      // changement de salle : durée de l'éclaircissement (secondes)
   ENTREE_RETRAIT: 40,      // distance (px) entre le bord de la salle et le singe à son arrivée
+  CONTOUR_EPAISSEUR: 0,    // trait brun foncé le long du contour de la grotte (px ; 0 = invisible, 8 = ancien aspect)
   FORET_DECOR: 1,          // décor de la forêt dans la salle 2 (1 = affiché, 0 = caché)
   FORET_ASSOMBRIR: 0.35,   // les images de la forêt sont plus vives que la grotte : part de teinte sombre ajoutée (0 = images telles quelles)
   FORET_TEINTE: '8, 18, 14',   // couleur (R, V, B) de cette teinte sombre
