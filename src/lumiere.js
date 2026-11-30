@@ -62,13 +62,13 @@ const Lumiere = (() => {
     trou(sx, sy, CONFIG.LUMIERE_SINGE, 1);
 
     const lampes = [];
-    Decor.lumieres().forEach((l, i) => {
-      const lx = l.x - cam.x, ly = l.y - cam.y, r = CONFIG.LUMIERE_LANTERNE;
+    Decor.lumieres(ROOM).forEach((l, i) => {      // lampes de la salle active (rayon, force et couleur propres à chaque lampe si précisés)
+      const lx = l.x - cam.x, ly = l.y - cam.y, r = l.rayon || CONFIG.LUMIERE_LANTERNE;
       if (lx < -r || lx > CONFIG.W + r || ly < -r || ly > CONFIG.H + r) return;
       // vacillement : deux ondes mélangées, décalées d'une lanterne à l'autre
       const v = 1 + 0.06 * Math.sin(t * 7 + i * 2.3) + 0.04 * Math.sin(t * 13.7 + i * 5.1);
-      trou(lx, ly, r * v, 1);
-      lampes.push([lx, ly, r * v]);
+      trou(lx, ly, r * v, l.force || 1);
+      lampes.push([lx, ly, r * v, l.couleur || '255, 170, 60']);
     });
 
     // lampe frontale : le cône retire de l'obscurité, seulement à l'intérieur de la grotte
@@ -89,10 +89,10 @@ const Lumiere = (() => {
     // teinte chaude autour des lanternes
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (const [lx, ly, r] of lampes) {
+    for (const [lx, ly, r, couleur] of lampes) {
       const d = ctx.createRadialGradient(lx, ly, 0, lx, ly, r);
-      d.addColorStop(0, 'rgba(255, 170, 60, 0.22)');
-      d.addColorStop(1, 'rgba(255, 170, 60, 0)');
+      d.addColorStop(0, 'rgba(' + couleur + ', 0.22)');
+      d.addColorStop(1, 'rgba(' + couleur + ', 0)');
       ctx.fillStyle = d;
       ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
     }

@@ -89,5 +89,10 @@ const CONFIG = {
   FONDU_SORTANT: 0.35,     // changement de salle : durée de l'assombrissement (secondes ; 0 = pas de cette phase)
   PAUSE_NOIRE: 0.15,       // changement de salle : pause à l'écran noir (secondes)
   FONDU_ENTRANT: 0.5,      // changement de salle : durée de l'éclaircissement (secondes)
-  ENTREE_RETRAIT: 40       // distance (px) entre le bord de la salle et le singe à son arrivée
+  ENTREE_RETRAIT: 40,      // distance (px) entre le bord de la salle et le singe à son arrivée
+  FORET_DECOR: 1,          // décor de la forêt dans la salle 2 (1 = affiché, 0 = caché)
+  FORET_ASSOMBRIR: 0.35,   // les images de la forêt sont plus vives que la grotte : part de teinte sombre ajoutée (0 = images telles quelles)
+  FORET_TEINTE: '8, 18, 14',   // couleur (R, V, B) de cette teinte sombre
+  CHAMPIGNON_RAYON: 140,   // rayon de la lumière turquoise des champignons (px)
+  CHAMPIGNON_COULEUR: '80, 230, 200'   // couleur de cette lumière (R, V, B)
 };

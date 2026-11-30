@@ -13,7 +13,7 @@ const Decor = (() => {
   function charger(nom, cle) {
     const img = new Image();
     images[nom] = null;
-    img.onload = () => { images[nom] = cle ? retirerVert(img) : img; motifRoche = null; motifs = {}; tuiles = {}; };
+    img.onload = () => { images[nom] = cle ? retirerVert(img) : img; motifRoche = null; motifs = {}; tuiles = {}; spritesForet = {}; };
     img.onerror = () => { images[nom] = null; };
     img.src = DOSSIER + nom;
   }
@@ -51,6 +51,8 @@ const Decor = (() => {
   charger('rails.png', false);
   charger('wagonnet.png', false);
   charger('caisses.png', false);
+  // images de la forêt (salle 2) ; bord_foret et fond_foret serviront au dégradé mine → forêt (étape 3c)
+  for (const nom of ['bord_foret', 'fond_foret', 'etai_envahi', 'racines_plafond', 'racines_sol', 'champignons', 'fougeres', 'rails_envahis', 'lanterne_mousse']) charger(nom + '.png', false);
 
   // --- Bords de roche peints : une bande qui suit tout le contour de la grotte, côté roche ---
   // La bande est dessinée comme un ruban : x le long du contour, y vers la roche (à l'opposé de la grotte).
@@ -766,9 +768,133 @@ const Decor = (() => {
     return true;
   }
 
+  // --- Décor de la salle 2 : transition mine → forêt (toujours dans une grotte) ---
+  // Les objets sont posés sur le sol (sur: 'sol') ou accrochés au plafond (sur: 'plafond') : leur y est lu sur le contour
+  // de la salle, pas écrit à la main. Les bandes (champ `bande`) suivent la pente du sol ou du plafond, découpées en
+  // tranches inclinées comme les rails de la salle 1. L'ordre de la liste est l'ordre de dessin.
+  // Champs : image, x, sur, largeur (px de salle), assombrir (remplace FORET_ASSOMBRIR ; 0 = tel quel), balancement (degrés),
+  // lumiere { couleur, rayon, force, hauteur } ; bandes : x0, x1, enfoncement (px dans la roche), fondu (px de fondu aux extrémités).
+  // Les largeurs des bandes sont des multiples de 8 (tranches de 8 px).
+  const FORET_PAS = 8, FORET_ENFONCEMENT = 4;
+  const DECOR_SALLE2 = [
+    // mine : étai intact et lanternes (comme dans la salle 1)
+    { image: 'lanterne.png',        x: 330,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
+    { image: 'poutre.png',          x: 580,  sur: 'sol',     largeur: 150, assombrir: 0 },
+    { image: 'lanterne.png',        x: 660,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
+    // transition : l'étai est envahi, la lanterne se couvre de mousse, les rails se brisent
+    { image: 'etai_envahi.png',     x: 860,  sur: 'sol',     largeur: 150 },
+    { bande: 'rails_envahis.png',   sur: 'sol', x0: 700, x1: 1150, largeur: 152, enfoncement: 4, fondu: 60 },
+    { bande: 'racines_sol.png',     sur: 'sol', x0: 1000, x1: 1700, largeur: 296, enfoncement: 6, fondu: 100 },
+    { image: 'lanterne_mousse.png', x: 940,  sur: 'plafond', largeur: 50, assombrir: 0.15, balancement: 3, lumiere: { couleur: '215, 225, 110' } },
+    // forêt : racines au plafond, fougères et champignons lumineux
+    { bande: 'racines_plafond.png', sur: 'plafond', x0: 900, x1: 1350, largeur: 224, enfoncement: 6, fondu: 90 },
+    { image: 'fougeres.png',        x: 1100, sur: 'sol',     largeur: 100 },
+    { image: 'champignons.png',     x: 1250, sur: 'sol',     largeur: 70, assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
+    { image: 'fougeres.png',        x: 1400, sur: 'sol',     largeur: 90 },
+    { image: 'champignons.png',     x: 1560, sur: 'sol',     largeur: 64, assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
+    { image: 'fougeres.png',        x: 1650, sur: 'sol',     largeur: 64 }
+  ];
+
+  // Profil du sol et du plafond de la salle (un point tous les 2 px), calculé une seule fois par salle :
+  // sol = le y le plus bas du contour à cet x, plafond = le plus haut.
+  const profilsSalles = {};
+  function profilsSalle(room) {
+    if (profilsSalles[room.numero]) return profilsSalles[room.numero];
+    const n = Math.ceil(room.width / 2) + 1, sol = new Array(n).fill(null), plafond = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {
+      const x = i * 2; let mn = Infinity, mx = -Infinity;
+      for (const boucle of room.outline) {
+        for (let k = 0; k < boucle.length; k++) {
+          const a = boucle[k], b = boucle[(k + 1) % boucle.length];
+          if (a[0] === b[0] || (a[0] - x) * (b[0] - x) > 0) continue;
+          const y = a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
+          if (y < mn) mn = y; if (y > mx) mx = y;
+        }
+      }
+      if (mn < Infinity) { plafond[i] = mn; sol[i] = mx; }
+    }
+    for (const tab of [sol, plafond]) {            // trous (x hors contour) : on recopie la valeur voisine
+      for (let i = 1; i < n; i++) if (tab[i] === null) tab[i] = tab[i - 1];
+      for (let i = n - 2; i >= 0; i--) if (tab[i] === null) tab[i] = tab[i + 1];
+    }
+    const lisse = (tab, k) => tab.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) { s += tab[j]; c++; } return s / c; });
+    return (profilsSalles[room.numero] = { sol, plafond, solLisse: lisse(sol, 4), plafondLisse: lisse(plafond, 4) });   // lissage ±8 px pour les bandes
+  }
+  const yDuProfil = (tab, x) => { const t = Math.max(0, Math.min(tab.length - 1.001, x / 2)), i = Math.floor(t); return tab[i] + (tab[i + 1] - tab[i]) * (t - i); };
+
+  // Images de la forêt assombries et teintées UNE fois (sprite en cache, vidé quand une image arrive)
+  let spritesForet = {};
+  function spriteForet(nom, assombrir) {
+    const img = images[nom];
+    if (!img) return null;
+    const cle = nom + '|' + assombrir + '|' + CONFIG.FORET_TEINTE;
+    if (spritesForet[cle]) return spritesForet[cle];
+    if (!(assombrir > 0)) return (spritesForet[cle] = img);
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-atop';     // la teinte ne touche que les pixels de l'image (transparence conservée)
+    g.fillStyle = 'rgba(' + CONFIG.FORET_TEINTE + ', ' + assombrir + ')';
+    g.fillRect(0, 0, c.width, c.height);
+    return (spritesForet[cle] = c);
+  }
+  const assombrirForet = o => (typeof o.assombrir === 'number' ? o.assombrir : CONFIG.FORET_ASSOMBRIR);
+
+  // rectangle d'un objet de la salle 2 (posé sur le sol ou accroché au plafond), en coordonnées de la salle
+  function rectForet(o, room) {
+    const P = profilsSalle(room), img = images[o.image];
+    const w = o.largeur, h = img ? w * img.height / img.width : w;
+    const y = o.sur === 'sol' ? yDuProfil(P.sol, o.x) + FORET_ENFONCEMENT - h : yDuProfil(P.plafond, o.x) - FORET_ENFONCEMENT;
+    return { x: o.x - w / 2, y, w, h };
+  }
+
+  function dessinerBandeForet(ctx, cam, room, b) {
+    const img = spriteForet(b.bande, assombrirForet(b));
+    if (!img) return;
+    const P = profilsSalle(room), tab = b.sur === 'sol' ? P.solLisse : P.plafondLisse;
+    const h = b.largeur * img.height / img.width, sol = b.sur === 'sol', enf = b.enfoncement == null ? FORET_ENFONCEMENT : b.enfoncement;
+    const debut = Math.max(b.x0, Math.floor((cam.x - FORET_PAS) / FORET_PAS) * FORET_PAS);
+    const fin = Math.min(b.x1, cam.x + CONFIG.W + FORET_PAS);
+    for (let x = debut; x < fin; x += FORET_PAS) {
+      const dec = sol ? enf : -enf;
+      const y0 = yDuProfil(tab, x) + dec, y1 = yDuProfil(tab, x + FORET_PAS) + dec;
+      if (sol ? (y0 - h > cam.y + CONFIG.H || y0 < cam.y) : (y0 > cam.y + CONFIG.H || y0 + h < cam.y)) continue;
+      const a = b.fondu ? Math.min(1, (x - b.x0 + FORET_PAS) / b.fondu, (b.x1 - x) / b.fondu) : 1;   // fondu aux deux extrémités
+      if (a <= 0) continue;
+      const u = (((x - b.x0) % b.largeur) + b.largeur) % b.largeur;   // position dans le motif (les raccords restent continus)
+      ctx.globalAlpha = a;
+      ctx.save();
+      ctx.transform(1, (y1 - y0) / FORET_PAS, 0, 1, x, y0);            // incline la tranche selon la pente
+      ctx.drawImage(img, u / b.largeur * img.width, 0, FORET_PAS / b.largeur * img.width, img.height, 0, sol ? -h : 0, FORET_PAS + 0.6, h);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function dessinerForet(ctx, cam, room) {
+    if (!CONFIG.FORET_DECOR) return;
+    for (const o of DECOR_SALLE2) {
+      if (o.bande) { dessinerBandeForet(ctx, cam, room, o); continue; }
+      const r = rectForet(o, room);
+      if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
+      const img = spriteForet(o.image, assombrirForet(o));
+      if (!img) continue;
+      const amp = (o.balancement || 0) * CONFIG.BALANCEMENT / 3;
+      if (amp) {   // balancement autour du point d'accroche (haut de l'objet), comme les lanternes de la salle 1
+        const angle = amp * Math.sin(2 * Math.PI * performance.now() / 3500 + o.x * 0.013);
+        ctx.save(); ctx.translate(o.x, r.y); ctx.rotate(angle * Math.PI / 180);
+        ctx.drawImage(img, -r.w / 2, 0, r.w, r.h);
+        ctx.restore();
+      } else ctx.drawImage(img, r.x, r.y, r.w, r.h);
+    }
+  }
+
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.
   function dessinerObjets(ctx, cam, room) {
-    if (room && !room.decorMine) return;   // les objets de DECOR sont placés pour la salle 1
+    if (room && !room.decorMine) {   // les objets de DECOR sont placés pour la salle 1 ; la salle 2 a son propre décor
+      if (room.numero === 2) dessinerForet(ctx, cam, room);
+      return;
+    }
     for (const o of DECOR) {
       const r = rectObjet(o);
       const img = images[o.image];
@@ -799,7 +925,16 @@ const Decor = (() => {
   }
 
   // positions des lumières des objets (pour lumiere.js)
-  function lumieres() {
+  function lumieres(room) {
+    if (room && room.numero === 2) {   // lampes de la salle 2 : lanternes (chaudes) et champignons (turquoise)
+      if (!CONFIG.FORET_DECOR) return [];
+      return DECOR_SALLE2.filter(o => o.lumiere).map(o => {
+        const r = rectForet(o, room), l = o.lumiere;
+        const champignon = l.couleur === 'champignon';
+        return { x: o.x, y: r.y + r.h * (l.hauteur || 0.55), couleur: champignon ? CONFIG.CHAMPIGNON_COULEUR : l.couleur,
+                 rayon: l.rayon || (champignon ? CONFIG.CHAMPIGNON_RAYON : undefined), force: l.force || (champignon ? 0.6 : undefined) };
+      });
+    }
     return DECOR.filter(o => o.lumiere).map(o => {
       const r = rectObjet(o);
       return { x: o.x, y: r.y + r.h * 0.55 };
