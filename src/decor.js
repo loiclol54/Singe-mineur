@@ -848,7 +848,7 @@ const Decor = (() => {
   const DECOR_SALLE2 = [
     // mine : étai intact et lanternes (comme dans la salle 1)
     { id: 'lanterne-1', image: 'lanterne.png',        x: 330,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
-    { id: 'poutre-1', image: 'poutre.png',          x: 580,  sur: 'sol',     largeur: 150, assombrir: 0 },
+    { id: 'poutre-1', image: 'poutre.png',          x: 591,  sur: 'sol',     dy: 13, largeur: 150, assombrir: 0, couche: 'arriere' },   // placé avec l'éditeur : derrière le bord de roche
     { id: 'lanterne-2', image: 'lanterne.png',        x: 660,  sur: 'plafond', largeur: 50, assombrir: 0, balancement: 3, lumiere: {} },
     // transition : l'étai est envahi, la lanterne se couvre de mousse, les rails se brisent
     { id: 'etai-envahi-1', image: 'etai_envahi.png',     x: 860,  sur: 'sol',     largeur: 150 },
