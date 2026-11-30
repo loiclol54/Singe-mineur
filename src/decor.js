@@ -632,10 +632,13 @@ const Decor = (() => {
       const rcy = borne(b.y - (b.type === 'sol' ? 0.8 : 0.2) * CONFIG.H, 0, room.height - CONFIG.H);
       const ax = Math.round(b.x0 - rcx * (1 - p) - rx * p);           // bord gauche de la bande, à l'écran
       const bx = ax + Math.round(b.x1 - b.x0);                        // bord droit
-      const ay = Math.round(b.y - rcy * (1 - p) - ry * p);            // ligne d'ancrage, à l'écran
+      // Parallaxe verticale : COUCHE_ANCRAGE_VERTICAL = 1 colle la bande au vrai sol / plafond à toute hauteur (pv = 1, plus aucun décalage
+      // donc plus de fondu vertical) ; 0 = ancien comportement (pv = p, la bande se décale puis disparaît en fondu).
+      const pv = p + (1 - p) * borne(CONFIG.COUCHE_ANCRAGE_VERTICAL, 0, 1);
+      const ay = Math.round(b.y - rcy * (1 - pv) - ry * pv);          // ligne d'ancrage, à l'écran
       const haut = b.type === 'sol' ? ay - (t.h - t.ext) : ay - t.ext;   // haut de l'image à l'écran
       if (haut > CONFIG.H || haut + t.h < 0 || ax > CONFIG.W || bx < 0) continue;   // hors écran
-      const decalage = Math.abs(ry - rcy) * (1 - p);                  // écart vertical entre la bande et la vraie surface (px)
+      const decalage = Math.abs(ry - rcy) * (1 - pv);                 // écart vertical entre la bande et la vraie surface (px)
       const present = borne(1 - (decalage - TOLERANCE_VERTICALE) / FONDU_VERTICAL, 0, 1);   // disparaît quand elle n'est plus alignée
       if (present <= 0) continue;
       const fg = b.fondu && b.fondu.gauche, fd = b.fondu && b.fondu.droite;
