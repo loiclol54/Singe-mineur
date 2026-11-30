@@ -13,7 +13,7 @@ Règles communes à Claude Code et Codex. Lis aussi `docs/jeu.md` (conception) e
 3. **Périmètre strict** : ne modifier que la partie concernée, c'est-à-dire seulement les fichiers listés dans le prompt, et rien d'autre (pas de refactoring ni d'amélioration hors sujet). Si autre chose semble nécessaire, le signaler et attendre.
 4. **Petits pas** : une fonctionnalité à la fois, toujours jouable à la fin. Pas de dépendance ni de bibliothèque sans accord.
 5. **Tests** : vérifie que le jeu se lance (`python3 -m http.server`, ouvrir `index.html`) et teste ce qui a changé, au clavier et à la manette si possible. Indique honnêtement ce qui n'a pas pu être testé.
-6. **Commit et push** : après validation, un commit clair en français (une idée = un commit), puis `git push` sur la branche de travail. Jamais de force-push, pas de PR sans demande.
+6. **Commit et push** : après validation, un commit clair en français (une idée = un commit), puis `git push` sur la branche de travail. Jamais de force-push, pas de PR sans demande. **Avant tout commit qui modifie `src/` ou `index.html`, lancer `python3 outils/versionner.py`** (met à jour les empreintes `?v=` des scripts dans `index.html`, pour que GitHub Pages et les navigateurs rechargent la bonne version ; sans danger si on le relance).
 7. **Mettre à jour `docs/etat.md`** (fait / testé / à faire) à chaque commit.
 8. Ne pas committer de secrets ni de fichiers générés (voir `.gitignore`).
 
