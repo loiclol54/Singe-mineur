@@ -45,7 +45,7 @@ const Ambiance = (() => {
     if (!CONFIG.OMBRE_CONTOUR || !room.chemin) return;
     const k = CONFIG.OMBRE_CONTOUR / 0.35;
     const m = ctx.getTransform(), cx = -m.e / m.a, cy = -m.f / m.d;   // position de la caméra (décalage, éventuellement agrandi par le zoom)
-    const trait = cheminVisible(room, cx - MARGE_OMBRE, cy - MARGE_OMBRE, cx + L + MARGE_OMBRE, cy + H + MARGE_OMBRE);
+    const trait = cheminVisible(room, cx - MARGE_OMBRE, cy - MARGE_OMBRE, cx + CONFIG.W + MARGE_OMBRE, cy + CONFIG.H + MARGE_OMBRE);   // taille de vue courante (change avec le dézoom de l'éditeur)
     ctx.save();
     ctx.clip(room.chemin, 'evenodd');
     ctx.lineJoin = 'round';

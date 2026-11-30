@@ -77,11 +77,13 @@ function draw() {
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   drawRoom(ctx, ROOM, cam);
   if (PLANS.puits) Decor.dessinerPuits(ctx, cam, ROOM);     // arrière-plan du puits (cadres, chaînes, profondeur)
+  if (PLANS.objets) Decor.dessinerObjets(ctx, cam, ROOM, 'arriere');   // objets mis « arrière » dans l'éditeur : derrière les bords de roche
   if (PLANS.bords) { Decor.dessinerBords(ctx, cam, ROOM); Ambiance.ombreContour(ctx, ROOM); }
-  if (PLANS.objets) Decor.dessinerObjets(ctx, cam, ROOM);
+  if (PLANS.objets) Decor.dessinerObjets(ctx, cam, ROOM, 'normal');
   if (ROOM.decorMine && PLANS.plateformes) dessinerPlateformes(ctx, ROOM);   // plan devant le décor, derrière le singe
   SingeLisibilite.preparer(player);
   SingeLisibilite.dessinerMonde(ctx);
+  if (PLANS.objets) Decor.dessinerObjets(ctx, cam, ROOM, 'avant');   // objets mis « avant » dans l'éditeur : devant les plateformes et le singe
   ctx.restore();
   if (PLANS.lumiere) {                     // lumière et ambiance (un seul plan pour l'éditeur)
     Ambiance.particules(ctx, cam, ROOM);

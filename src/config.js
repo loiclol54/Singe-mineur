@@ -115,3 +115,14 @@ const CONFIG = {
 
 // Plans du décor affichés (true) ou cachés (false) : pilotés par l'éditeur (src/editeur.js, avec ?editeur=1). Tous visibles dans le jeu.
 const PLANS = { roche: true, fond: true, boisage: true, couches: true, bords: true, puits: true, objets: true, plateformes: true, lumiere: true };
+
+// Valeurs d'origine des réglages (pour « remettre » et pour l'export de l'éditeur) puis réglages enregistrés par l'éditeur
+// (src/editeur.js, panneau « Plans » > Réglages) : stockés dans le navigateur, appliqués ici même sans ?editeur=1.
+const CONFIG_DEFAUT = Object.assign({}, CONFIG);
+const CLE_REGLAGES = 'singe-mineur-reglages-v1';
+(function appliquerReglagesEnregistres() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CLE_REGLAGES));
+    if (j && typeof j === 'object') for (const k in j) if (typeof CONFIG[k] === 'number' && typeof j[k] === 'number' && isFinite(j[k])) CONFIG[k] = j[k];
+  } catch (e) { /* stockage indisponible ou illisible : réglages d'origine */ }
+})();

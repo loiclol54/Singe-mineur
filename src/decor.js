@@ -762,7 +762,8 @@ const Decor = (() => {
         ctx.fillStyle = motif; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
         ctx.globalAlpha = 1;
       } else {
-        if (!calqueForet) { calqueForet = document.createElement('canvas'); calqueForet.width = CONFIG.W; calqueForet.height = CONFIG.H; }
+        if (!calqueForet) calqueForet = document.createElement('canvas');
+        if (calqueForet.width !== Math.ceil(CONFIG.W) || calqueForet.height !== Math.ceil(CONFIG.H)) { calqueForet.width = Math.ceil(CONFIG.W); calqueForet.height = Math.ceil(CONFIG.H); }   // suit la taille de la vue (dézoom)
         const g = calqueForet.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, CONFIG.W, CONFIG.H);
         motif.setTransform(new DOMMatrix().translate(-rx * p, -ry * p).scale(e, e));   // même position que dans le monde, en coordonnées d'écran
@@ -927,10 +928,10 @@ const Decor = (() => {
     if (!img) return;
     const P = profilsSalle(room), tab = b.sur === 'sol' ? P.solLisse : P.plafondLisse;
     const h = b.largeur * img.height / img.width, sol = b.sur === 'sol', enf = b.enfoncement == null ? FORET_ENFONCEMENT : b.enfoncement;
-    const debut = Math.max(b.x0, Math.floor((cam.x - FORET_PAS) / FORET_PAS) * FORET_PAS);
+    const debut = b.x0 + Math.max(0, Math.floor((cam.x - FORET_PAS - b.x0) / FORET_PAS)) * FORET_PAS;   // tranches alignées sur le début de la bande
     const fin = Math.min(b.x1, cam.x + CONFIG.W + FORET_PAS);
     for (let x = debut; x < fin; x += FORET_PAS) {
-      const dec = sol ? enf : -enf;
+      const dec = (sol ? enf : -enf) + (b.dy || 0);   // dy : décalage vertical choisi dans l'éditeur
       const y0 = yDuProfil(tab, x) + dec, y1 = yDuProfil(tab, x + FORET_PAS) + dec;
       if (sol ? (y0 - h > cam.y + CONFIG.H || y0 < cam.y) : (y0 > cam.y + CONFIG.H || y0 + h < cam.y)) continue;
       const a = b.fondu ? Math.min(1, (x - b.x0 + FORET_PAS) / b.fondu, (b.x1 - x) / b.fondu) : 1;   // fondu aux deux extrémités
@@ -947,16 +948,29 @@ const Decor = (() => {
 
   // --- Modifications du décor faites avec l'éditeur (src/editeur.js) ---
   // Enregistrées dans le navigateur (localStorage), par salle et par identifiant d'objet, puis appliquées au jeu même hors éditeur :
-  // surcharges[salle] = { obj: { id: { x, y | dy, largeur, miroir, masque } }, ordre: [ids] | null }.
-  // L'ordre de la liste est l'ordre de dessin ; liste(salle) renvoie les objets fusionnés avec leurs modifications.
+  // surcharges[salle] = { obj: { id: { champs modifiés } }, ordre: [ids] | null, ajouts: [objets ajoutés], prochain: n }.
+  // L'ordre de la liste est l'ordre de dessin ; liste(salle) renvoie les objets (du code + ajoutés) fusionnés avec leurs modifications.
+  // Champs modifiables : objets { x, y | dy, largeur, miroir, masque, couche, assombrir, sur } ; bandes de la salle 2 { x0, x1, dy, largeur,
+  // masque, couche, assombrir } ; rails de la salle 1 { masque, couche }. couche : 'arriere' (derrière les bords de roche), 'normal', 'avant'.
   const CLE_STOCKAGE = 'singe-mineur-decor-v1';
   let surcharges = {};
   try { const j = JSON.parse(localStorage.getItem(CLE_STOCKAGE)); if (j && typeof j === 'object') surcharges = j; } catch (e) { surcharges = {}; }
   let versionDecor = 0;
   const historique = [];                                   // instantanés pour « annuler » (en mémoire seulement)
-  const estBande = o => !!(o.bande || o.repetition);       // bandes (rails, racines) : seulement masquer / ordre
+  const CLES_PAR_TYPE = {
+    objet: ['x', 'y', 'dy', 'largeur', 'miroir', 'masque', 'couche', 'assombrir', 'sur'],
+    bande: ['x0', 'x1', 'dy', 'largeur', 'masque', 'couche', 'assombrir'],
+    fixe: ['masque', 'couche']                              // rails de la salle 1 : ils suivent le sol de la salle 1
+  };
+  const typeDe = o => (o.repetition ? 'fixe' : (o.bande ? 'bande' : 'objet'));
+  const estBande = o => typeDe(o) !== 'objet';             // bandes (mobiles ou non) : pas de miroir
   const listeBase = n => (n === 2 ? DECOR_SALLE2 : DECOR);
-  const surchargeDe = n => surcharges[n] || (surcharges[n] = { obj: {}, ordre: null });
+  const surchargeDe = n => {
+    const S = surcharges[n] || (surcharges[n] = { obj: {}, ordre: null });
+    if (!S.obj) S.obj = {};
+    if (!Array.isArray(S.ajouts)) S.ajouts = [];
+    return S;
+  };
   function sauverSurcharges() {
     versionDecor++;
     try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify(surcharges)); } catch (e) { /* stockage refusé : les changements restent en mémoire */ }
@@ -965,7 +979,7 @@ const Decor = (() => {
   function liste(n) {
     const c = cacheListes[n];
     if (c && c.version === versionDecor) return c.liste;
-    const S = surcharges[n] || { obj: {}, ordre: null }, base = listeBase(n);
+    const S = surcharges[n] || { obj: {}, ordre: null, ajouts: [] }, base = listeBase(n).concat(S.ajouts || []);
     let ordonnee = base;
     if (Array.isArray(S.ordre)) {                           // ordre modifié : les objets inconnus de l'ordre sont ajoutés à la fin
       const parId = new Map(base.map(o => [o.id, o])), vus = new Set();
@@ -974,16 +988,48 @@ const Decor = (() => {
       for (const o of base) if (!vus.has(o.id)) ordonnee.push(o);
     }
     const l = ordonnee.map(o => {
-      const m = S.obj[o.id], patch = {};
-      if (m) for (const k of ['x', 'y', 'dy', 'largeur', 'miroir', 'masque']) if (m[k] !== undefined && (!estBande(o) || k === 'masque')) patch[k] = m[k];
+      const m = (S.obj || {})[o.id], patch = {};
+      if (m) for (const k of CLES_PAR_TYPE[typeDe(o)]) if (m[k] !== undefined) patch[k] = m[k];
       return Object.assign({}, o, patch);
     });
     cacheListes[n] = { version: versionDecor, liste: l };
     return l;
   }
-  const rectDe = (room, o) => (estBande(o) ? null : (o.sur ? rectForet(o, room) : rectObjet(o)));
+  // cadre d'une bande de la salle 2 (rectangle qui contient toute la bande, relief compris)
+  function rectBande(room, o) {
+    const P = profilsSalle(room), img = images[o.bande], sol = o.sur === 'sol', tab = sol ? P.solLisse : P.plafondLisse;
+    const h = img ? o.largeur * img.height / img.width : o.largeur * 0.2, enf = o.enfoncement == null ? FORET_ENFONCEMENT : o.enfoncement;
+    let mn = Infinity, mx = -Infinity;
+    for (let x = o.x0; x <= o.x1 + 16; x += 16) {
+      const y = yDuProfil(tab, Math.min(x, o.x1)) + (sol ? enf : -enf) + (o.dy || 0);
+      mn = Math.min(mn, sol ? y - h : y); mx = Math.max(mx, sol ? y : y + h);
+    }
+    return { x: o.x0, y: mn, w: Math.max(1, o.x1 - o.x0), h: Math.max(1, mx - mn) };
+  }
+  const rectDe = (room, o) => {
+    const t = typeDe(o);
+    if (t === 'fixe') return null;
+    return t === 'bande' ? rectBande(room, o) : (o.sur ? rectForet(o, room) : rectObjet(o));
+  };
+  // modèles proposés par « Ajouter » (foret : image vive, assombrie comme celles de la forêt)
+  const MODELES = [
+    { nom: 'Étai', image: 'poutre.png', largeur: 150, ancrage: 'bas', sur: 'sol', assombrir: 0 },
+    { nom: 'Étai envahi', image: 'etai_envahi.png', largeur: 150, ancrage: 'bas', sur: 'sol', foret: true },
+    { nom: 'Lanterne', image: 'lanterne.png', largeur: 50, ancrage: 'haut', sur: 'plafond', assombrir: 0, balancement: 3, lumiere: {} },
+    { nom: 'Lanterne moussue', image: 'lanterne_mousse.png', largeur: 50, ancrage: 'haut', sur: 'plafond', assombrir: 0.15, balancement: 3, lumiere: { couleur: '215, 225, 110' } },
+    { nom: 'Caisses', image: 'caisses.png', largeur: 170, ancrage: 'bas', sur: 'sol', assombrir: 0 },
+    { nom: 'Wagonnet', image: 'wagonnet.png', largeur: 100, ancrage: 'bas', sur: 'sol', assombrir: 0 },
+    { nom: 'Champignons', image: 'champignons.png', largeur: 70, ancrage: 'bas', sur: 'sol', assombrir: 0, lumiere: { couleur: 'champignon', hauteur: 0.45 } },
+    { nom: 'Fougères', image: 'fougeres.png', largeur: 100, ancrage: 'bas', sur: 'sol', foret: true }
+  ];
+  const copie = o => JSON.parse(JSON.stringify(o));
+  const prochainId = S => { S.prochain = (S.prochain || 0) + 1; return 'ajout-' + S.prochain; };
+  const ordreLitteral = ['id', 'image', 'bande', 'x', 'x0', 'x1', 'y', 'sur', 'dy', 'ancrage', 'largeur', 'couche', 'assombrir', 'balancement', 'lumiere', 'miroir', 'masque', 'enfoncement', 'fondu'];
+  const litteral = o => '{ ' + ordreLitteral.filter(k => o[k] !== undefined).map(k => k + ': ' + (typeof o[k] === 'object' ? JSON.stringify(o[k]) : (typeof o[k] === 'string' ? "'" + o[k] + "'" : o[k]))).join(', ') + ' }';
+  const nomCouche = c => ({ arriere: 'arrière', avant: 'avant' }[c] || 'normal');
   const editeur = {
-    liste, estBande, rect: rectDe,
+    liste, estBande, typeDe, rect: rectDe, modeles: MODELES,
+    estAjout: (n, id) => !!(surcharges[n] && (surcharges[n].ajouts || []).some(o => o.id === id)),
     // identifiants des objets visibles sous le point (x, y) de la salle, du plus devant au plus derrière
     sous(room, x, y) {
       const l = liste(room.numero), ids = [];
@@ -994,7 +1040,8 @@ const Decor = (() => {
       }
       return ids;
     },
-    instantane(n) { historique.push(JSON.stringify([n, surcharges[n] || { obj: {}, ordre: null }])); if (historique.length > 60) historique.shift(); },
+    instantane(n) { historique.push(JSON.stringify([n, surcharges[n] || { obj: {}, ordre: null, ajouts: [] }])); },
+    oublierAncien() { historique.shift(); },
     modifier(n, id, patch) { const S = surchargeDe(n); S.obj[id] = Object.assign(S.obj[id] || {}, patch); sauverSurcharges(); },
     remettre(n, id) { const S = surchargeDe(n); delete S.obj[id]; sauverSurcharges(); },
     annuler() { const h = historique.pop(); if (!h) return false; const [n, S] = JSON.parse(h); surcharges[n] = S; sauverSurcharges(); return true; },
@@ -1005,24 +1052,78 @@ const Decor = (() => {
       ids.splice(j, 0, ids.splice(i, 1)[0]);
       surchargeDe(n).ordre = ids; sauverSurcharges();
     },
-    compter() { let c = 0; for (const n in surcharges) c += Object.keys(surcharges[n].obj || {}).length + (Array.isArray(surcharges[n].ordre) ? 1 : 0); return c; },
-    // texte lisible de toutes les modifications, à coller dans la conversation
+    // ajoute un objet du catalogue au point (cx, cy) de la salle (centre de la vue) ; renvoie son id
+    ajouter(room, indice, cx, cy) {
+      const n = room.numero, m = MODELES[indice], S = surchargeDe(n), img = images[m.image];
+      const h = img ? m.largeur * img.height / img.width : m.largeur;
+      const o = { id: prochainId(S), image: m.image, largeur: m.largeur, couche: 'normal', x: Math.round(cx) };
+      if (m.lumiere) o.lumiere = copie(m.lumiere);
+      if (m.balancement) o.balancement = m.balancement;
+      if (typeof m.assombrir === 'number') o.assombrir = m.assombrir;
+      else if (n === 1 && m.foret) o.assombrir = CONFIG.FORET_ASSOMBRIR;           // salle 1 : les images de forêt sont assombries comme dans la salle 2
+      if (n === 2) {                                        // salle 2 : posé au sol / accroché au plafond, écart vertical dy
+        o.sur = m.sur;
+        const r = rectForet(Object.assign({ dy: 0 }, o), room);
+        o.dy = Math.round(cy - (r.y + r.h / 2));
+      } else {                                              // salle 1 : position y absolue (le centre de l'objet est au point choisi)
+        o.ancrage = m.ancrage;
+        o.y = Math.round(m.ancrage === 'haut' ? cy - h / 2 : cy + h / 2);
+      }
+      S.ajouts.push(o); sauverSurcharges();
+      return o.id;
+    },
+    // copie d'un objet (du code ou ajouté), légèrement décalée ; renvoie le nouvel id (null si impossible : rails de la salle 1)
+    dupliquer(room, id) {
+      const n = room.numero, o = liste(n).find(x => x.id === id);
+      if (!o || typeDe(o) === 'fixe') return null;
+      const S = surchargeDe(n), c = copie(o);
+      c.id = prochainId(S);
+      if (c.bande) { c.x0 += 40; c.x1 += 40; } else c.x += 24;
+      S.ajouts.push(c); sauverSurcharges();
+      return c.id;
+    },
+    // supprime un objet AJOUTÉ (jamais un objet du code : on le masque) ; renvoie vrai si supprimé
+    supprimer(n, id) {
+      const S = surchargeDe(n), i = S.ajouts.findIndex(o => o.id === id);
+      if (i < 0) return false;
+      S.ajouts.splice(i, 1); delete S.obj[id];
+      if (Array.isArray(S.ordre)) S.ordre = S.ordre.filter(x => x !== id);
+      sauverSurcharges();
+      return true;
+    },
+    compter() {
+      let c = 0;
+      for (const n in surcharges) c += Object.keys(surcharges[n].obj || {}).length + (surcharges[n].ajouts || []).length + (Array.isArray(surcharges[n].ordre) ? 1 : 0);
+      return c;
+    },
+    // texte lisible de toutes les modifications du décor, à coller dans la conversation
     exporter() {
       const lignes = [];
       for (const n of [1, 2]) {
         const S = surcharges[n]; if (!S) continue;
-        const l = liste(n), mod = Object.keys(S.obj || {});
-        for (const o of l) {
-          if (!mod.includes(o.id)) continue;
-          const morceaux = [];
-          if (!estBande(o)) {
+        const l = liste(n), mod = Object.keys(S.obj || {}), ajoutes = (S.ajouts || []).map(o => o.id);
+        for (const o of l) {                                // objets du code modifiés
+          if (!mod.includes(o.id) || ajoutes.includes(o.id)) continue;
+          const t = typeDe(o), morceaux = [];
+          if (t === 'objet') {
             morceaux.push('x ' + Math.round(o.x));
             if (o.sur) morceaux.push('écart au ' + (o.sur === 'sol' ? 'sol' : 'plafond') + ' ' + Math.round(o.dy || 0));
             else morceaux.push('y ' + Math.round(o.y));
             morceaux.push('largeur ' + Math.round(o.largeur), 'miroir ' + (o.miroir ? 'oui' : 'non'));
+          } else if (t === 'bande') {
+            morceaux.push('début ' + Math.round(o.x0), 'fin ' + Math.round(o.x1), 'décalage vertical ' + Math.round(o.dy || 0), 'largeur du motif ' + Math.round(o.largeur));
           }
+          morceaux.push('couche ' + nomCouche(o.couche));
+          if (typeof o.assombrir === 'number') morceaux.push('assombri ' + o.assombrir);
+          if (o.sur && t === 'objet' && DECOR_SALLE2.find(b => b.id === o.id) && DECOR_SALLE2.find(b => b.id === o.id).sur !== o.sur) morceaux.push('accroché au ' + (o.sur === 'sol' ? 'sol' : 'plafond'));
           morceaux.push('masqué ' + (o.masque ? 'oui' : 'non'), 'ordre ' + (l.indexOf(o) + 1) + '/' + l.length);
           lignes.push('SALLE ' + n + ' — ' + (o.image || o.bande) + ' (id ' + o.id + ') : ' + morceaux.join(', '));
+        }
+        for (const o of l) {                                // objets ajoutés : une ligne prête à recopier dans la liste du code
+          if (!ajoutes.includes(o.id)) continue;
+          const o2 = Object.assign({}, o);
+          if (!o2.masque) delete o2.masque; if (!o2.miroir) delete o2.miroir;
+          lignes.push('AJOUT SALLE ' + n + ' : ' + litteral(o2) + '   // ordre ' + (l.indexOf(o) + 1) + '/' + l.length);
         }
         if (Array.isArray(S.ordre)) lignes.push('ORDRE DE DESSIN SALLE ' + n + ' (de l\'arrière vers l\'avant) : ' + l.map(o => o.id).join(', '));
       }
@@ -1030,10 +1131,10 @@ const Decor = (() => {
     }
   };
 
-  function dessinerForet(ctx, cam, room) {
+  function dessinerForet(ctx, cam, room, couche) {
     if (!CONFIG.FORET_DECOR) return;
     for (const o of liste(2)) {
-      if (o.masque) continue;
+      if (o.masque || (o.couche || 'normal') !== couche) continue;
       if (o.bande) { dessinerBandeForet(ctx, cam, room, o); continue; }
       const r = rectForet(o, room);
       if (r.x > cam.x + CONFIG.W || r.x + r.w < cam.x || r.y > cam.y + CONFIG.H || r.y + r.h < cam.y) continue;
@@ -1052,15 +1153,17 @@ const Decor = (() => {
   }
 
   // --- Objets de décor (lanternes, étais, ...). Dessinés en coordonnées du monde.
-  function dessinerObjets(ctx, cam, room) {
+  // couche : 'arriere' (avant les bords de roche), 'normal' ou 'avant' (devant les plateformes et le singe) ; main.js appelle une fois par couche
+  function dessinerObjets(ctx, cam, room, couche) {
+    couche = couche || 'normal';
     if (room && !room.decorMine) {   // les objets de DECOR sont placés pour la salle 1 ; la salle 2 a son propre décor
-      if (room.numero === 2) dessinerForet(ctx, cam, room);
+      if (room.numero === 2) dessinerForet(ctx, cam, room, couche);
       return;
     }
     for (const o of liste(1)) {
-      if (o.masque) continue;
+      if (o.masque || (o.couche || 'normal') !== couche) continue;
       const r = rectObjet(o);
-      const img = images[o.image];
+      const img = (typeof o.assombrir === 'number' && o.assombrir > 0 ? spriteForet(o.image, o.assombrir) : null) || images[o.image];   // assombrissement choisi dans l'éditeur
       if (o.repetition) {            // répété horizontalement à partir du bord gauche x
         if (!img) continue;
         if (o.image === 'rails.png' && dessinerRailsSol(ctx, cam, o, img, r)) continue;   // rails qui suivent le sol
