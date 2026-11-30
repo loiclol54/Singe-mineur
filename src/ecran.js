@@ -27,6 +27,24 @@ const Ecran = (() => {
     maj();
   });
 
+  // Plein écran automatique au PREMIER appui ou clic (un navigateur l'exige après un geste de l'utilisateur).
+  // Un seul essai par chargement de page ; échec ou refus : sans erreur, le bouton reste en secours.
+  // Pas d'essai avec ?editeur=1 (pour ne pas gêner l'édition à la souris).
+  const modeEditeur = new URLSearchParams(location.search).get('editeur') === '1';
+  if (pleinEcranDispo && !modeEditeur) {
+    const premierAppui = async () => {
+      if (enPortrait()) return;                       // pas de plein écran en portrait sur tactile ; l'essai reste disponible
+      window.removeEventListener('pointerdown', premierAppui, true);   // un seul essai
+      if (enPleinEcran()) return;
+      try {
+        await demanderPleinEcran.call(racine);
+        if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+      } catch (e) { /* refusé ou non supporté : on ignore */ }
+      maj();
+    };
+    window.addEventListener('pointerdown', premierAppui, true);
+  }
+
   window.addEventListener('resize', maj);
   window.addEventListener('orientationchange', maj);
   document.addEventListener('fullscreenchange', maj);
