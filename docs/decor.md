@@ -162,4 +162,8 @@ Génère une image au format carré 1024×1024. Style dessin cartoon fait main p
 
 - Dégradé le long de la salle 2 (entrée = mine, sortie = forêt) : fondu de `bord_roche` vers `bord_foret`, de `fond_mur` vers `fond_foret`, teinte et lumière qui passent du bleu-gris au vert-turquoise.
 - Au début de la salle : étais et lanternes de la mine ; au milieu : `etai_envahi`, `lanterne_mousse`, rails envahis, racines qui commencent à pendre ; à la fin : racines, mousse, fougères et champignons lumineux (qui éclairent), lucioles.
-- L'outil `outils/preparer_images.py` sera adapté au fond magenta. Aucune image n'est utilisée tant qu'elle n'est pas dans `assets/decor/`.
+- L'outil `outils/preparer_images.py` est adapté au fond magenta (fait). Les images de la forêt sont dans `assets/decor/` mais ne sont pas encore utilisées par le jeu (étape 3b).
+
+## Images de la forêt préparées (étape 3a)
+
+Outil : `python3 outils/preparer_images.py DOSSIER_SOURCES DOSSIER_SORTIE` avec les 9 originaux nommés comme ci-dessus (les originaux ne sont pas dans le dépôt). Traitement propre au fond magenta : retrait par distance à la couleur du fond, retrait du rose mélangé aux bords (seul l'excès commun au rouge et au bleu est retiré : les oranges et les bruns ne bougent pas), réduction avec couleurs pré-multipliées, PNG en **palette de 256 couleurs** avec transparence (5 fois plus léger). Tailles finales (total 0,83 Mo) : `etai_envahi` 390×700, `champignons` 700×616, `fougeres` 700×622, `lanterne_mousse` 316×700, `bord_foret` 901×278 (bas estompé comme `bord_roche`), `racines_plafond` 901×389, `racines_sol` 901×158, `rails_envahis` 901×179 (les 4 bandes sont répétables, fondu de recouvrement de 12 %), `fond_foret` 512×512 (texture opaque répétable ; 512 px car le bruit de l'image alourdit trop le PNG au-delà). Les couleurs d'origine sont plus vives que la grotte : le jeu les assombrira et les teintera par le code.

@@ -6,6 +6,9 @@ Usage : python3 outils/preparer_images.py DOSSIER_SOURCES [DOSSIER_SORTIE]
    bord_roche.png, fond_mur.png, bois_planches.png, couche_lointaine_sol.png, couche_lointaine_plafond.png,
    couche_moyenne_sol.png, couche_moyenne_plafond.png (les images absentes du dossier sont simplement ignorées)
  - DOSSIER_SORTIE (par défaut assets/decor)
+Images de la forêt (salle 2), à fond MAGENTA #FF00FF : etai_envahi, champignons, fougeres, lanterne_mousse (objets),
+   bord_foret, racines_plafond, racines_sol, rails_envahis (bandes répétables), fond_foret (texture) ; elles ont leur propre
+   traitement (retrait du fond magenta par distance, suppression de la frange rose), les images à fond vert ne changent pas.
 Ce qui est fait : retrait du fond vert #00FF00 (vraie transparence), rognage des marges vides,
 réduction de taille, raccords des textures (roche, mur de fond, bois) adoucis, PNG optimisés sans métadonnées.
 Les originaux ne sont pas conservés dans le dépôt.
@@ -32,6 +35,55 @@ PETIT_FRAGMENT = 300                     # les fragments isolés plus petits (pi
 BANDE_LARGEUR = 1024
 BANDE_FONDU_BAS = 1 / 3                  # le tiers inférieur de la bande s'estompe en transparence
 BANDE_RECOUVREMENT = 0.12                # part de la largeur mélangée pour rendre la bande répétable
+
+# --- Images de la forêt (fond MAGENTA) : traitement séparé de celui des images à fond vert ---
+OBJETS_MAGENTA = ['etai_envahi', 'champignons', 'fougeres', 'lanterne_mousse']   # plus grande dimension <= 700 px
+BANDES_MAGENTA = ['bord_foret', 'racines_plafond', 'racines_sol', 'rails_envahis']   # bandes répétables à l'horizontale
+TEXTURES_MAGENTA = {'fond_foret': 512}                                            # texture opaque répétable (sans fond) ; 512 px : le bruit de l'image alourdit trop le PNG au-delà
+FRANGE_ROSE = 10                          # le plus faible du rouge et du bleu ne dépasse pas le vert de plus de ce nombre (plus de frange rose)
+
+def retirer_magenta(im):
+    """Fond magenta -> transparent, par DISTANCE à la couleur du fond (le vert des feuilles n'est pas touché).
+    Le magenta mélangé aux pixels de bord est retiré (alpha réduit selon le « rose » du pixel, couleur démélangée)
+    puis le rose restant est retiré (excès commun au rouge et au bleu au-dessus du vert, FRANGE_ROSE)."""
+    a = np.array(im.convert('RGB')).astype(np.float32)
+    pur = (a[..., 0] > 235) & (a[..., 2] > 235) & (a[..., 1] < 40)
+    fond = np.median(a[pur], axis=0) if pur.any() else np.array([255, 0, 255], np.float32)
+    d = np.sqrt(((a - fond) ** 2).sum(-1))
+    alpha = np.clip((d - 60) / 80, 0, 1)                                   # d <= 60 : transparent ; d >= 140 : opaque
+    rose = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]                    # à quel point le pixel est « rose »
+    alpha = np.minimum(alpha, np.clip(1 - (rose - 40) / 90, 0, 1))         # un pixel très rose est surtout du fond
+    rgb = (a - (1 - alpha[..., None]) * fond) / np.maximum(alpha[..., None], 0.08)   # retire le magenta mélangé au bord
+    excès = np.maximum(np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1] - FRANGE_ROSE, 0)   # rose = rouge ET bleu au-dessus du vert
+    rgb[..., 0] -= excès; rgb[..., 2] -= excès     # on retire seulement ce rose commun : les oranges et les bruns (bleu bas) ne bougent pas
+    rgb[alpha == 0] = 0
+    return Image.fromarray(np.dstack([rgb.clip(0, 255), alpha * 255]).round().astype(np.uint8), 'RGBA'), fond
+
+def reduire_rgba(im, max_dim=None, largeur=None):
+    """Réduction d'une image RGBA avec couleurs PRÉ-MULTIPLIÉES (pas de frange aux bords) ; ne touche pas aux couleurs."""
+    w, h = im.size
+    k = (largeur / w) if largeur else min(1.0, max_dim / max(w, h))
+    if k >= 1 and not largeur: return im
+    a = np.array(im).astype(np.float32); pre = np.dstack([a[..., :3] * a[..., 3:] / 255, a[..., 3:]])
+    nw, nh = max(1, round(w * k)), max(1, round(h * k))
+    canaux = [np.array(Image.fromarray(pre[..., c]).resize((nw, nh), Image.LANCZOS)) for c in range(4)]
+    pre = np.dstack(canaux).clip(0, 255)
+    al = pre[..., 3:]
+    rgb = np.where(al > 0.5, pre[..., :3] / np.maximum(al / 255, 1e-6), 0)
+    return Image.fromarray(np.dstack([rgb, al]).clip(0, 255).round().astype(np.uint8), 'RGBA')
+
+def ecraser_rose(im):
+    """Seconde passe après la réduction : le rose commun au rouge et au bleu est retiré (la réduction peut en recréer un peu
+    sur les pixels de bord). Ne touche pas aux oranges, rouges et bruns."""
+    a = np.array(im).astype(np.int32)
+    excès = np.maximum(np.minimum(a[..., 0], a[..., 2]) - a[..., 1] - FRANGE_ROSE, 0)
+    a[..., 0] -= excès; a[..., 2] -= excès
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), 'RGBA')
+
+def pixels_roses(im):
+    """Nombre de pixels visibles (alpha > 20) qui restent roses (le rouge et le bleu dépassent le vert de plus de 25)."""
+    a = np.array(im).astype(int)
+    return int(((np.minimum(a[..., 0], a[..., 2]) - a[..., 1] > 25) & (a[..., 3] > 20)).sum())
 
 def retirer_vert(im):
     """Fond vert -> transparent. Bords adoucis, le vert est retiré des pixels de bord."""
@@ -180,16 +232,18 @@ def prolonger(im, type_bande, ext):
     bloc = bloc.round().astype(np.uint8)
     return Image.fromarray(np.vstack([a, bloc]) if type_bande == 'sol' else np.vstack([bloc, a]), 'RGBA')
 
-def enregistrer(im, chemin):
+def enregistrer(im, chemin, palette=False):
+    if palette:   # palette de 256 couleurs avec transparence (images de la forêt : ~5 fois plus léger, aspect peint conservé)
+        im = im.quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE)
     im.save(chemin, 'PNG', optimize=True)               # aucune métadonnée n'est ajoutée
     return os.path.getsize(chemin)
 
 def main(sources, sortie='assets/decor'):
     os.makedirs(sortie, exist_ok=True)
     total = 0
-    def sortir(nom, im):
+    def sortir(nom, im, palette=False):
         nonlocal total
-        taille = enregistrer(im, os.path.join(sortie, nom + '.png'))
+        taille = enregistrer(im, os.path.join(sortie, nom + '.png'), palette)
         total += taille
         print('%-18s %5d x %-5d %6.0f Ko' % (nom + '.png', im.size[0], im.size[1], taille / 1024))
 
@@ -258,6 +312,36 @@ def main(sources, sortie='assets/decor'):
         if nb_petits: print('   %d petit(s) fragment(s) isolé(s) supprimé(s)' % nb_petits)
         if len(gros) > 1: print('   <-- ATTENTION : plusieurs formes séparées (éléments qui flottent ?)')
         sortir(nom, prolonger(im, type_bande, EXTRUSION))
+    # --- Images de la forêt (fond magenta) ---
+    for nom in OBJETS_MAGENTA:
+        if not source(nom): continue
+        im, fond = retirer_magenta(Image.open(source(nom)))
+        im = reduire_rgba(rogner(im), max_dim=700)
+        im = ecraser_rose(nettoyer_fond_residuel(im, fond))
+        print('%s : pixels roses restants %d' % (nom, pixels_roses(im)))
+        sortir(nom, im, palette=True)
+    for nom in BANDES_MAGENTA:
+        if not source(nom): continue
+        im, fond = retirer_magenta(Image.open(source(nom)))
+        im = reduire_rgba(rogner_vertical(im), largeur=BANDE_LARGEUR)
+        im = ecraser_rose(nettoyer_fond_residuel(im, fond))
+        if nom == 'bord_foret': im = fondu_bas(im, BANDE_FONDU_BAS)     # comme bord_roche : le bas de la bande s'estompe
+        avant = ecart_bords_rgba(im)
+        ratio = avant[0] / max(avant[2], 1e-6)
+        if ratio > 2: im = fondu_recouvrement(im, BANDE_RECOUVREMENT)
+        apres = ecart_bords_rgba(im)
+        print('%s : écart bords gauche/droite %.1f (voisins %.1f, rapport %.1f) -> %.1f (voisins %.1f) %s ; pixels roses restants %d'
+              % (nom, avant[0], avant[2], ratio, apres[0], apres[2], '[fondu de recouvrement appliqué]' if ratio > 2 else '[raccord déjà bon]', pixels_roses(im)))
+        sortir(nom, im, palette=True)
+    for nom, taille in TEXTURES_MAGENTA.items():
+        if not source(nom): continue
+        im = Image.open(source(nom)).convert('RGB').resize((taille, taille), Image.LANCZOS)
+        avant = ecart_bords(im)
+        if RACCORDS_TEXTURES: im = raccords_roche(im)
+        apres = ecart_bords(im)
+        print('%s : écart bords gauche/droite %.1f -> %.1f ; haut/bas %.1f -> %.1f (pixels voisins : %.1f et %.1f)'
+              % (nom, avant[0], apres[0], avant[1], apres[1], apres[2], apres[3]))
+        sortir(nom, im)
     print('TOTAL %.2f Mo' % (total / 1024 / 1024))
 
 if __name__ == '__main__':
