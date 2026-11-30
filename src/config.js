@@ -105,6 +105,15 @@ const CONFIG = {
   FORET_TEINTE_FOND: '24, 70, 54',   // teinte vert-turquoise qui gagne le fond (R, V, B)
   FORET_TEINTE_FOND_OPACITE: 0.2,    // opacité maximale de cette teinte (0 = aucune)
   OBSCURITE_FORET: '2, 9, 7',  // couleur de l'obscurité au bout de la salle 2 (R, V, B) ; elle passe de la teinte chaude de la mine à celle-ci
+  // Arrière-plan de forêt de la salle 2 (arbres lointains et proches à parallaxe, entre FORET_X0 et FORET_X1 puis jusqu'au bout)
+  ARRIERE_FORET: 1,                // 0 = coupé (la salle 2 retrouve exactement l'ancien rendu)
+  ARRIERE_FORET_OPACITE_1: 0.75,   // arbres lointains (brumeux) : opacité maximale (0 = cachés)
+  ARRIERE_FORET_OPACITE_2: 0.8,    // arbres proches : opacité maximale (0 = cachés)
+  ARRIERE_FORET_PARALLAX_1: 0.25,  // vitesse des arbres lointains par rapport à la caméra (0 = collés à l'écran, 1 = collés au monde)
+  ARRIERE_FORET_PARALLAX_2: 0.45,  // vitesse des arbres proches
+  ARRIERE_FORET_ASSOMBRIR_1: 0.1,  // part de teinte sombre (FORET_TEINTE) ajoutée aux arbres lointains
+  ARRIERE_FORET_ASSOMBRIR_2: 0.5,  // idem pour les arbres proches (image vive : à assombrir pour garder le singe lisible)
+  ARRIERE_FORET_ECHELLE: 1,        // taille des arbres (1 = un peu plus hauts que la salle)
   LUCIOLES: 16,            // nombre de lucioles dans la forêt de la salle 2 (0 = aucune)
   LUCIOLES_COULEUR: '200, 255, 150',  // couleur des lucioles (R, V, B)
   // Commandes tactiles (téléphone) : voir src/tactile.js

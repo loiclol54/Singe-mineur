@@ -167,3 +167,13 @@ Génère une image au format carré 1024×1024. Style dessin cartoon fait main p
 ## Images de la forêt préparées (étape 3a)
 
 Outil : `python3 outils/preparer_images.py DOSSIER_SOURCES DOSSIER_SORTIE` avec les 9 originaux nommés comme ci-dessus (les originaux ne sont pas dans le dépôt). Traitement propre au fond magenta : retrait par distance à la couleur du fond, retrait du rose mélangé aux bords (seul l'excès commun au rouge et au bleu est retiré : les oranges et les bruns ne bougent pas), réduction avec couleurs pré-multipliées, PNG en **palette de 256 couleurs** avec transparence (5 fois plus léger). Tailles finales (total 0,83 Mo) : `etai_envahi` 390×700, `champignons` 700×616, `fougeres` 700×622, `lanterne_mousse` 316×700, `bord_foret` 901×278 (bas estompé comme `bord_roche`), `racines_plafond` 901×389, `racines_sol` 901×158, `rails_envahis` 901×179 (les 4 bandes sont répétables, fondu de recouvrement de 12 %), `fond_foret` 512×512 (texture opaque répétable ; 512 px car le bruit de l'image alourdit trop le PNG au-delà). Les couleurs d'origine sont plus vives que la grotte : le jeu les assombrira et les teintera par le code.
+
+
+# Salle 2 : arrière-plan de forêt (images de Loïc, fond magenta #FF00FF)
+Images utilisées par le jeu (préparées par `outils/preparer_images.py`, 0,55 Mo en tout ; les originaux ne sont pas dans le dépôt) :
+- `arbres_lointains.png` (23) : rangée de grands troncs brumeux bleu-vert, 2ᵉ couche de parallaxe lente (`ARRIERE_FORET_PARALLAX_1`)
+- `arbres_proches.png` (24) : gros troncs noueux avec mousse et lianes, assombris (`ARRIERE_FORET_ASSOMBRIR_2`), parallaxe plus rapide
+- `feuillage_haut.png` (25) : voûte de feuillage et lianes, bande accrochée au plafond (`feuillage-plafond-1`)
+- `buissons.png` (26) : sous-bois posé au sol (`buissons-sol-1`)
+- `arbre_isole.png` (27) : grand arbre isolé, 2 exemplaires derrière le bord de roche (`arbre-1`, `arbre-2`)
+Les prompts sont ceux donnés dans la conversation : format paysage 1536×1024 (portrait 1024×1536 pour l'arbre), style cartoon fait main, contours brun foncé, gouache, ambiance de forêt souterraine, bandes répétables à l'horizontale, fond magenta uni #FF00FF.

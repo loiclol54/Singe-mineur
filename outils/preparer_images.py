@@ -7,7 +7,8 @@ Usage : python3 outils/preparer_images.py DOSSIER_SOURCES [DOSSIER_SORTIE]
    couche_moyenne_sol.png, couche_moyenne_plafond.png (les images absentes du dossier sont simplement ignorées)
  - DOSSIER_SORTIE (par défaut assets/decor)
 Images de la forêt (salle 2), à fond MAGENTA #FF00FF : etai_envahi, champignons, fougeres, lanterne_mousse (objets),
-   bord_foret, racines_plafond, racines_sol, rails_envahis (bandes répétables), fond_foret (texture) ; elles ont leur propre
+   bord_foret, racines_plafond, racines_sol, rails_envahis, arbres_lointains, arbres_proches, feuillage_haut, buissons (bandes répétables),
+   arbre_isole (objet), fond_foret (texture) ; elles ont leur propre
    traitement (retrait du fond magenta par distance, suppression de la frange rose), les images à fond vert ne changent pas.
 Ce qui est fait : retrait du fond vert #00FF00 (vraie transparence), rognage des marges vides,
 réduction de taille, raccords des textures (roche, mur de fond, bois) adoucis, PNG optimisés sans métadonnées.
@@ -37,8 +38,9 @@ BANDE_FONDU_BAS = 1 / 3                  # le tiers inférieur de la bande s'est
 BANDE_RECOUVREMENT = 0.12                # part de la largeur mélangée pour rendre la bande répétable
 
 # --- Images de la forêt (fond MAGENTA) : traitement séparé de celui des images à fond vert ---
-OBJETS_MAGENTA = ['etai_envahi', 'champignons', 'fougeres', 'lanterne_mousse']   # plus grande dimension <= 700 px
-BANDES_MAGENTA = ['bord_foret', 'racines_plafond', 'racines_sol', 'rails_envahis']   # bandes répétables à l'horizontale
+OBJETS_MAGENTA = ['etai_envahi', 'champignons', 'fougeres', 'lanterne_mousse', 'arbre_isole']   # plus grande dimension <= 700 px
+BANDES_MAGENTA = ['bord_foret', 'racines_plafond', 'racines_sol', 'rails_envahis',
+                  'arbres_lointains', 'arbres_proches', 'feuillage_haut', 'buissons']   # bandes répétables à l'horizontale
 TEXTURES_MAGENTA = {'fond_foret': 512}                                            # texture opaque répétable (sans fond) ; 512 px : le bruit de l'image alourdit trop le PNG au-delà
 FRANGE_ROSE = 10                          # le plus faible du rouge et du bleu ne dépasse pas le vert de plus de ce nombre (plus de frange rose)
 

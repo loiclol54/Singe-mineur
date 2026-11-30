@@ -52,7 +52,7 @@ const Decor = (() => {
   charger('wagonnet.png', false);
   charger('caisses.png', false);
   // images de la forêt (salle 2) ; bord_foret et fond_foret serviront au dégradé mine → forêt (étape 3c)
-  for (const nom of ['bord_foret', 'fond_foret', 'etai_envahi', 'racines_plafond', 'racines_sol', 'champignons', 'fougeres', 'rails_envahis', 'lanterne_mousse']) charger(nom + '.png', false);
+  for (const nom of ['bord_foret', 'fond_foret', 'etai_envahi', 'racines_plafond', 'racines_sol', 'champignons', 'fougeres', 'rails_envahis', 'lanterne_mousse', 'arbres_lointains', 'arbres_proches', 'feuillage_haut', 'buissons', 'arbre_isole']) charger(nom + '.png', false);
 
   // --- Bords de roche peints : une bande qui suit tout le contour de la grotte, côté roche ---
   // La bande est dessinée comme un ruban : x le long du contour, y vers la roche (à l'opposé de la grotte).
@@ -744,6 +744,7 @@ const Decor = (() => {
     if (PLANS.boisage) dessinerBoisage(ctx, cam, BOISAGES[1]);
     if (PLANS.couches) dessinerCouche(ctx, cam, room, COUCHES_PROFONDEUR[1]);
     if (PLANS.fond) dessinerFondForet(ctx, cam, room);   // salle 2 : le mur de la forêt gagne peu à peu sur celui de la mine
+    if (PLANS.couches) dessinerArriereForet(ctx, cam, room);   // salle 2 : arbres lointains et proches de la forêt
   }
 
   // Salle 2 : le mur de fond de la forêt (fond_foret.png, même parallaxe) apparaît en fondu entre FORET_X0 et FORET_X1 et
@@ -779,6 +780,58 @@ const Decor = (() => {
       const d = ctx.createLinearGradient(deg.x0, 0, deg.x1, 0);
       d.addColorStop(0, 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', 0)'); d.addColorStop(1, 'rgba(' + CONFIG.FORET_TEINTE_FOND + ', ' + CONFIG.FORET_TEINTE_FOND_OPACITE + ')');
       ctx.fillStyle = d; ctx.fillRect(rx - 10, ry - 10, CONFIG.W + 20, CONFIG.H + 20);
+    }
+  }
+
+  // Salle 2 : arrière-plan de forêt = 2 couches d'arbres (arbres_lointains, arbres_proches) à parallaxe, répétées à l'horizontale, qui
+  // apparaissent en fondu entre FORET_X0 et FORET_X1 (comme le mur de forêt) puis restent jusqu'au bout. Dessinées après le mur de forêt,
+  // derrière les couches de profondeur, les bords de roche et le singe. Réglages ARRIERE_FORET_* de src/config.js (ARRIERE_FORET = 0 : rien).
+  // La hauteur d'une couche suit celle de la salle (ARRIERE_FORET_ECHELLE) ; le dessin est posé un peu plus haut que la salle pour couvrir
+  // toute la vue malgré la parallaxe verticale. Un seul calque de la taille de l'écran, masqué par un dégradé horizontal.
+  const ARRIERE_COUCHES = [
+    { image: 'arbres_lointains.png', opacite: 'ARRIERE_FORET_OPACITE_1', parallax: 'ARRIERE_FORET_PARALLAX_1', sombre: 'ARRIERE_FORET_ASSOMBRIR_1' },
+    { image: 'arbres_proches.png',   opacite: 'ARRIERE_FORET_OPACITE_2', parallax: 'ARRIERE_FORET_PARALLAX_2', sombre: 'ARRIERE_FORET_ASSOMBRIR_2' }
+  ];
+  const tuilesArriere = {};
+  let calqueArriere = null;
+  // l'image à sa taille finale (assombrie), préparée une seule fois : le dessin est ensuite un simple drawImage à position entière
+  function tuileArriere(c, room) {
+    const img = spriteForet(c.image, CONFIG[c.sombre]);
+    if (!img) return null;
+    const h = Math.round((room.height + 60) * CONFIG.ARRIERE_FORET_ECHELLE), w = Math.max(1, Math.round(img.width * h / img.height));
+    const cle = [c.image, CONFIG[c.sombre], CONFIG.FORET_TEINTE, h, CONFIG[c.opacite]].join('|');   // l'opacité est cuite dans la tuile (dessin plus rapide)
+    if (tuilesArriere[cle]) return tuilesArriere[cle];
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.globalAlpha = Math.min(1, CONFIG[c.opacite]); g.drawImage(img, 0, 0, w, h);
+    return (tuilesArriere[cle] = cv);
+  }
+  function dessinerArriereForet(ctx, cam, room) {
+    const deg = degrade(room);
+    if (!deg || !CONFIG.ARRIERE_FORET || cam.x + CONFIG.W <= deg.x0) return;    // salle 1, coupé, ou pas encore visible
+    const rx = Math.round(cam.x), ry = Math.round(cam.y), plein = cam.x >= deg.x1;   // plein : tout le dégradé est derrière nous
+    let cible = ctx, ox = 0, oy = 0;
+    if (!plein) {                                                              // dégradé visible : on dessine sur un calque puis on le masque
+      if (!calqueArriere) calqueArriere = document.createElement('canvas');
+      if (calqueArriere.width !== Math.ceil(CONFIG.W) || calqueArriere.height !== Math.ceil(CONFIG.H)) { calqueArriere.width = Math.ceil(CONFIG.W); calqueArriere.height = Math.ceil(CONFIG.H); }
+      cible = calqueArriere.getContext('2d'); cible.setTransform(1, 0, 0, 1, 0, 0); cible.globalCompositeOperation = 'source-over'; cible.clearRect(0, 0, CONFIG.W, CONFIG.H);
+      ox = rx; oy = ry;                                                        // le calque est en coordonnées d'écran
+    }
+    let dessine = false;
+    for (const c of ARRIERE_COUCHES) {
+      const op = CONFIG[c.opacite], tuile = op > 0 ? tuileArriere(c, room) : null;
+      if (!tuile) continue;
+      // contenu à la vitesse p de la caméra : position dans le monde = base + caméra × (1 - p) ; base y = -30 (haut de l'image au-dessus de la salle)
+      const p = CONFIG[c.parallax], w = tuile.width, dec = Math.round(rx * (1 - p)), y = Math.round(-30 + ry * (1 - p));
+      let x = dec + Math.floor((rx - dec) / w) * w;                            // première copie qui touche la vue
+      for (; x < rx + CONFIG.W; x += w) cible.drawImage(tuile, x - ox, y - oy);
+      dessine = true;
+    }
+    if (!plein && dessine) {
+      cible.globalCompositeOperation = 'destination-in';                       // masque : 0 à FORET_X0, 1 à FORET_X1
+      const d = cible.createLinearGradient(deg.x0 - rx, 0, deg.x1 - rx, 0);
+      d.addColorStop(0, 'rgba(0,0,0,0)'); d.addColorStop(1, 'rgba(0,0,0,1)');
+      cible.fillStyle = d; cible.fillRect(0, 0, CONFIG.W, CONFIG.H);
+      ctx.drawImage(calqueArriere, rx, ry);
     }
   }
 
@@ -854,6 +907,11 @@ const Decor = (() => {
     { id: 'etai-envahi-1', image: 'etai_envahi.png',     x: 860,  sur: 'sol',     largeur: 150 },
     { id: 'rails-envahis-1', bande: 'rails_envahis.png',   sur: 'sol', x0: 700, x1: 1150, largeur: 152, enfoncement: 4, fondu: 60 },
     { id: 'racines-sol-1', bande: 'racines_sol.png',     sur: 'sol', x0: 1000, x1: 1700, largeur: 296, enfoncement: 6, fondu: 100 },
+    // arrière-plan de forêt (images de Loïc) : 2 arbres isolés derrière le bord de roche, feuillage au plafond, buissons au sol
+    { id: 'arbre-1', image: 'arbre_isole.png',     x: 1070, sur: 'sol',     largeur: 220, assombrir: 0.5, couche: 'arriere' },
+    { id: 'arbre-2', image: 'arbre_isole.png',     x: 1290, sur: 'sol',     largeur: 120, assombrir: 0.5, couche: 'arriere' },
+    { id: 'feuillage-plafond-1', bande: 'feuillage_haut.png', sur: 'plafond', x0: 980, x1: 1380, largeur: 300, enfoncement: 6, fondu: 120 },
+    { id: 'buissons-sol-1', bande: 'buissons.png',      sur: 'sol', x0: 1060, x1: 1700, largeur: 300, enfoncement: 6, fondu: 100 },
     { id: 'lanterne-mousse-1', image: 'lanterne_mousse.png', x: 940,  sur: 'plafond', largeur: 50, assombrir: 0.15, balancement: 3, lumiere: { couleur: '215, 225, 110' } },
     // forêt : racines au plafond, fougères et champignons lumineux
     { id: 'racines-plafond-1', bande: 'racines_plafond.png', sur: 'plafond', x0: 900, x1: 1350, largeur: 224, enfoncement: 6, fondu: 90 },
